@@ -78,6 +78,8 @@ main{padding:12px 14px 90px}
 <button onclick="backup()">Бэкап</button>
 <button onclick="document.getElementById('restoreFile').click()">Восстановить</button>
 <input type="file" id="restoreFile" accept=".json" style="display:none" onchange="restore(this)">
+<button onclick="ghLoad()">⬇ Из облака</button>
+<button onclick="ghSave()">⬆ В облако</button>
 </div>
 <nav id="nav"></nav>
 </header>
@@ -86,7 +88,6 @@ main{padding:12px 14px 90px}
 
 <script>
 const CATS = ["Кроссовки","Джинсы/Брюки","Обувь летняя","Ботинки/сапоги осень/зима","Туфли","Футболки","Поло","Кофты на ZIP","Свитер","Худи","Куртки лето/весна","Куртки осень/зима","Жилет","Костюм спортивный","Шапки","Бейсболки"];
-const CAT_EMOJI = {"Кроссовки":"👟","Джинсы/Брюки":"👖","Обувь летняя":"🩴","Ботинки/сапоги осень/зима":"🥾","Туфли":"👞","Футболки":"👕","Поло":"🎽","Кофты на ZIP":"🧥","Свитер":"🧶","Худи":"🥼","Куртки лето/весна":"🌤️","Куртки осень/зима":"🧤","Жилет":"🦺","Костюм спортивный":"🥋","Шапки":"🧣","Бейсболки":"🧢"};
 const SEASONS = ["Всесезон","Лето","Весна-Осень","Зима"];
 const OCCS = ["Работа","Отдых","Выход"];
 const SLOT_ORDER = ["Обувь","Низ","Базовый верх","Второй слой","Верхняя одежда","Спорт-костюм"];
@@ -171,31 +172,11 @@ function itemCard(it){
   const dot = DOTC[it.col] ? `<span class="dot" style="background:${DOTC[it.col]}"></span>` : "";
   const tags = (it.st==="Kill"?'<span class="tag kill">Kill</span>':'')+(it.st==="Новая"?'<span class="tag new">новое</span>':'');
   return `<div class="card" onclick="editItem('${it.id}')">
-    <div class="ph" data-ph="${it.id}" onclick="event.stopPropagation();document.getElementById('pf-${it.id}').click()" style="cursor:pointer">${CAT_EMOJI[it.c]||"👔"}</div>
-    <input type="file" id="pf-${it.id}" accept="image/*" style="display:none" onchange="quickPhoto(this,'${it.id}')">
+    <div class="ph" data-ph="${it.id}">👔</div>
     <div class="nm">${dot}${it.n}</div>
     <div class="mt">${it.c}</div>
     <div>${tags}${it.s.map(s=>`<span class="tag">${s}</span>`).join("")}${it.o.map(o=>`<span class="tag">${o}</span>`).join("")}</div>
   </div>`;
-}
-function quickPhoto(input,id){
-  const f = input.files[0]; if(!f) return;
-  const r = new FileReader();
-  r.onload = ()=>{
-    const img = new Image();
-    img.onload = ()=>{
-      const k = Math.min(1, 800/Math.max(img.width,img.height));
-      const cv = document.createElement("canvas");
-      cv.width = img.width*k; cv.height = img.height*k;
-      cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
-      const d = cv.toDataURL("image/jpeg",0.8);
-      photoPut(id, d);
-      const el = document.querySelector('[data-ph="'+id+'"]');
-      if(el) el.innerHTML = '<img src="'+d+'">';
-    };
-    img.src = r.result;
-  };
-  r.readAsDataURL(f);
 }
 function fillPhotos(){
   openIDB(()=>{
@@ -244,7 +225,7 @@ function editItem(id){
       <h3>${CUR?"Редактировать вещь":"Новая вещь"}</h3>
       <div class="photobox" id="phbox">${d?`<img src="${d}">`:"📷"}</div>
       <button class="btn gray" style="width:100%;margin-bottom:4px" onclick="document.getElementById('phfile').click()">📷 Фото (камера или галерея)</button>
-      <input type="file" id="phfile" accept="image/*" style="display:none" onchange="pickPhoto(this)">
+      <input type="file" id="phfile" accept="image/*" capture="environment" style="display:none" onchange="pickPhoto(this)">
       ${CUR?`<button class="btn danger" style="width:100%;margin-top:6px" onclick="delPhoto()">Удалить фото</button>`:""}
       <label>Название</label><input id="f-n" value="${(it.n||'').replace(/"/g,'&quot;')}">
       <label>Категория</label><select id="f-c">${CATS.map(c=>`<option ${it.c===c?'selected':''}>${c}</option>`).join("")}</select>
@@ -500,6 +481,68 @@ function restore(input){
     }catch(e){ alert("Не удалось прочитать файл бэкапа"); }
   };
   r.readAsText(f);
+}
+
+
+/* ---------- облачная синхронизация (GitHub) ---------- */
+const DATA_REPO = "VladislavVKR/wardrobe-data";
+function ghToken(){ return localStorage.getItem("gh_token")||""; }
+function ghAskToken(){
+  const t = prompt("Вставь Personal Access Token (ghp_...). Он сохранится только на этом устройстве.", ghToken());
+  if(t && t.trim()){ localStorage.setItem("gh_token", t.trim()); return true; }
+  return false;
+}
+function cloudPack(cb){
+  openIDB(()=>{
+    const tx = idb.transaction("p");
+    const kr = tx.objectStore("p").getAllKeys();
+    const vr = tx.objectStore("p").getAll();
+    kr.onsuccess = ()=> vr.onsuccess = ()=>{
+      const photos = {};
+      kr.result.forEach((k,i)=>photos[k]=vr.result[i]);
+      cb({items:DB.items, outfits:DB.outfits||[], purchases:DB.purchases||[], log:DB.log||[], photos:photos});
+    };
+  });
+}
+function cloudUnpack(d, done){
+  DB = {items:d.items, outfits:d.outfits||[], purchases:d.purchases||[], log:d.log||[]};
+  saveDB();
+  openIDB(()=>{
+    const tx = idb.transaction("p","readwrite");
+    tx.objectStore("p").clear();
+    Object.entries(d.photos||{}).forEach(([k,v])=>tx.objectStore("p").put(v,k));
+    tx.oncomplete = done;
+  });
+}
+async function ghSave(){
+  if(!ghToken() && !ghAskToken()) return;
+  if(!confirm("Сохранить данные этого устройства в облако? То, что сейчас лежит в облаке, будет заменено.")) return;
+  try{
+    cloudPack(pack=>{
+      const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(pack))));
+      fetch("https://api.github.com/repos/"+DATA_REPO+"/contents/db.json",
+        {method:"PUT", headers:{Authorization:"Bearer "+ghToken(), "Content-Type":"application/json"},
+         body:JSON.stringify({message:"sync from device "+new Date().toLocaleString(), content:b64})})
+      .then(async r=>{
+        if(r.ok) alert("Сохранено в облако ✅");
+        else { const j = await r.json().catch(()=>({})); alert("Ошибка сохранения: "+(j.message||r.status)); }
+      }).catch(e=>alert("Ошибка сети: "+e.message));
+    });
+  }catch(e){ alert("Ошибка: "+e.message); }
+}
+async function ghLoad(){
+  if(!ghToken() && !ghAskToken()) return;
+  try{
+    const r = await fetch("https://api.github.com/repos/"+DATA_REPO+"/contents/db.json",
+      {headers:{Authorization:"Bearer "+ghToken(), Accept:"application/vnd.github.raw"}});
+    if(r.status===404){ alert("В облаке пока пусто. Сначала нажми «⬆ В облако» на устройстве с данными."); return; }
+    if(!r.ok){ const j = await r.json().catch(()=>({})); alert("Ошибка загрузки: "+(j.message||r.status)); return; }
+    const d = JSON.parse(await r.text());
+    if(!d.items){ alert("В облаке нет базы гардероба"); return; }
+    if(confirm("Заменить данные этого устройства на данные из облака ("+d.items.length+" вещей)?")){
+      cloudUnpack(d, ()=>{ alert("Загружено из облака ✅"); draw(); });
+    }
+  }catch(e){ alert("Ошибка: "+e.message); }
 }
 
 openIDB(()=>{ loadDB(); draw(); });
