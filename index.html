@@ -85,6 +85,7 @@ main{padding:12px 14px 90px}
 </header>
 <main id="view"></main>
 <div id="modalHost"></div>
+<input type="file" id="quickPhotoInput" accept="image/*" style="display:none" onchange="quickPhotoApply(this)">
 
 <script>
 const CATS = ["Кроссовки","Джинсы/Брюки","Обувь летняя","Ботинки/сапоги осень/зима","Туфли","Футболки","Поло","Кофты на ZIP","Свитер","Худи","Куртки лето/весна","Куртки осень/зима","Жилет","Костюм спортивный","Шапки","Бейсболки"];
@@ -104,6 +105,9 @@ const COLD = ["черный","серый","белый","синий","голуб�
 const WARM = ["коричневый","хаки","зеленый","бордовый"];
 const CLASH = [["черный","коричневый"],["черный","бордовый"],["зеленый","бордовый"],["хаки","бордовый"]];
 const DOTC = {"черный":"#222","серый":"#999","белый":"#f4f4f4","синий":"#2c4e9e","голубой":"#7db4e8","коричневый":"#8b5a2b","бежевый":"#e0d0b0","хаки":"#a89b6a","зеленый":"#4a7d4a","бордовый":"#7c2230","молочный":"#f2ead8"};
+const CAT_EMOJI = {"Кроссовки":"👟","Джинсы/Брюки":"👖","Обувь летняя":"🩴","Ботинки/сапоги осень/зима":"🥾","Туфли":"👞","Футболки":"👕","Поло":"👕","Кофты на ZIP":"🧥","Свитер":"🧶","Худи":"🥼","Куртки лето/весна":"🧥","Куртки осень/зима":"🧥","Жилет":"🦺","Костюм спортивный":"🥋","Шапки":"🧣","Бейсболки":"🧢"};
+
+
 
 let DB = null, VIEW = "wardrobe", FILTERS = {q:"",cat:"",season:"",occ:"",status:"Активно"}, SEL = {};
 
@@ -123,40 +127,6 @@ function matches(it, occ, season){
   const o = occ==="Любой" || it.o.includes(occ);
   const s = season==="Любой" || it.s.includes(season) || it.s.includes("Всесезон");
   return o && s;
-}
-
-/* ---------- icons ---------- */
-const CAT_EMOJI = {
- "Кроссовки":"👟","Джинсы/Брюки":"👖","Обувь летняя":"🩴",
- "Ботинки/сапоги осень/зима":"🥾","Туфли":"👞","Футболки":"👕",
- "Поло":"👕","Кофты на ZIP":"🧥","Свитер":"🧶","Худи":"🥼",
- "Куртки лето/весна":"🧥","Куртки осень/зима":"🧥","Жилет":"🦺",
- "Костюм спортивный":"🥋","Шапки":"🧣","Бейсболки":"🧢"};
-function catEmoji(c){ return CAT_EMOJI[c]||"👔"; }
-function quickPhoto(e,id){
-  e.stopPropagation();
-  const inp = document.createElement("input");
-  inp.type = "file"; inp.accept = "image/*";
-  inp.onchange = ()=>{
-    const f = inp.files[0]; if(!f) return;
-    const r = new FileReader();
-    r.onload = ()=>{
-      const img = new Image();
-      img.onload = ()=>{
-        const k = Math.min(1, 800/Math.max(img.width,img.height));
-        const cv = document.createElement("canvas");
-        cv.width = img.width*k; cv.height = img.height*k;
-        cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
-        const d = cv.toDataURL("image/jpeg",0.8);
-        photoPut(id, d);
-        const el = document.querySelector(`[data-ph="${id}"]`);
-        if(el) el.innerHTML = `<img src="${d}">`;
-      };
-      img.src = r.result;
-    };
-    r.readAsDataURL(f);
-  };
-  inp.click();
 }
 
 /* ---------- storage ---------- */
@@ -206,7 +176,7 @@ function itemCard(it){
   const dot = DOTC[it.col] ? `<span class="dot" style="background:${DOTC[it.col]}"></span>` : "";
   const tags = (it.st==="Kill"?'<span class="tag kill">Kill</span>':'')+(it.st==="Новая"?'<span class="tag new">новое</span>':'');
   return `<div class="card" onclick="editItem('${it.id}')">
-    <div class="ph" data-ph="${it.id}" onclick="quickPhoto(event,'${it.id}')">${catEmoji(it.c)}</div>
+    <div class="ph" data-ph="${it.id}" onclick="event.stopPropagation();quickPhoto('${it.id}')">${CAT_EMOJI[it.c]||"👔"}</div>
     <div class="nm">${dot}${it.n}</div>
     <div class="mt">${it.c}</div>
     <div>${tags}${it.s.map(s=>`<span class="tag">${s}</span>`).join("")}${it.o.map(o=>`<span class="tag">${o}</span>`).join("")}</div>
@@ -218,6 +188,32 @@ function fillPhotos(){
       photoGet(el.dataset.ph, d=>{ if(d) el.innerHTML = `<img src="${d}">`; });
     });
   });
+}
+function quickPhoto(id){
+  const inp = document.getElementById("quickPhotoInput");
+  inp.dataset.target = id;
+  inp.value = "";
+  inp.click();
+}
+function quickPhotoApply(input){
+  const id = input.dataset.target; if(!id) return;
+  const f = input.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    const img = new Image();
+    img.onload = ()=>{
+      const k = Math.min(1, 800/Math.max(img.width,img.height));
+      const cv = document.createElement("canvas");
+      cv.width = img.width*k; cv.height = img.height*k;
+      cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+      const d = cv.toDataURL("image/jpeg",0.8);
+      photoPut(id, d);
+      const el = document.querySelector('[data-ph="'+id+'"]');
+      if(el) el.innerHTML = '<img src="'+d+'">';
+    };
+    img.src = r.result;
+  };
+  r.readAsDataURL(f);
 }
 
 /* ---------- wardrobe ---------- */
@@ -259,7 +255,7 @@ function editItem(id){
       <h3>${CUR?"Редактировать вещь":"Новая вещь"}</h3>
       <div class="photobox" id="phbox">${d?`<img src="${d}">`:"📷"}</div>
       <button class="btn gray" style="width:100%;margin-bottom:4px" onclick="document.getElementById('phfile').click()">📷 Фото (камера или галерея)</button>
-      <input type="file" id="phfile" accept="image/*" style="display:none" onchange="pickPhoto(this)">
+      <input type="file" id="phfile" accept="image/*" capture="environment" style="display:none" onchange="pickPhoto(this)">
       ${CUR?`<button class="btn danger" style="width:100%;margin-top:6px" onclick="delPhoto()">Удалить фото</button>`:""}
       <label>Название</label><input id="f-n" value="${(it.n||'').replace(/"/g,'&quot;')}">
       <label>Категория</label><select id="f-c">${CATS.map(c=>`<option ${it.c===c?'selected':''}>${c}</option>`).join("")}</select>
@@ -555,8 +551,14 @@ async function ghSave(){
     cloudPack(pack=>{
       const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(pack))));
       fetch("https://api.github.com/repos/"+DATA_REPO+"/contents/db.json",
-        {method:"PUT", headers:{Authorization:"Bearer "+ghToken(), "Content-Type":"application/json"},
-         body:JSON.stringify({message:"sync from device "+new Date().toLocaleString(), content:b64})})
+        {headers:{Authorization:"Bearer "+ghToken()}})
+      .then(async r0=>{
+        let sha = null;
+        if(r0.ok){ const j0 = await r0.json().catch(()=>null); if(j0 && j0.sha) sha = j0.sha; }
+        return fetch("https://api.github.com/repos/"+DATA_REPO+"/contents/db.json",
+          {method:"PUT", headers:{Authorization:"Bearer "+ghToken(), "Content-Type":"application/json"},
+           body:JSON.stringify({message:"sync from device "+new Date().toLocaleString(), content:b64, sha:sha})});
+      })
       .then(async r=>{
         if(r.ok) alert("Сохранено в облако ✅");
         else { const j = await r.json().catch(()=>({})); alert("Ошибка сохранения: "+(j.message||r.status)); }
