@@ -72,7 +72,7 @@ main{padding:12px 14px 90px}
 </head>
 <body>
 <header>
-<h1>🧥 Мой гардероб</h1>
+<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v5</small></h1>
 <div class="hbtns">
 <button onclick="exportCSV()">Excel (CSV)</button>
 <button onclick="backup()">Бэкап</button>
@@ -272,7 +272,7 @@ function editItem(id){
     document.getElementById("modalHost").innerHTML = `
     <div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">
       <h3>${CUR?"Редактировать вещь":"Новая вещь"}</h3>
-      <div class="photobox" id="phbox" ${d?'onclick="viewPhotoFull(this.querySelector('img').src)"':''}>${d?`<img src="${d}">`:"📷"}</div>
+      <div class="photobox" id="phbox" ${d?'onclick="viewPhotoFull(this.querySelector(\'img\').src)"':''}>${d?`<img src="${d}">`:"📷"}</div>
       <button class="btn gray" style="width:100%;margin-bottom:4px" onclick="document.getElementById('phfile').click()">📷 Фото (камера или галерея)</button>
       <input type="file" id="phfile" accept="image/*" capture="environment" style="display:none" onchange="pickPhoto(this)">
       ${CUR?`<button class="btn danger" style="width:100%;margin-top:6px" onclick="delPhoto()">Удалить фото</button>`:""}
