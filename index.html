@@ -85,7 +85,7 @@ main{padding:12px 14px 90px}
 </header>
 <main id="view"></main>
 <div id="modalHost"></div>
-<input type="file" id="quickPhotoInput" accept="image/*" style="display:none" onchange="quickPhotoApply(this)">
+<input type="file" id="qph" accept="image/*" style="display:none" onchange="quickPhotoSave(this)">
 
 <script>
 const CATS = ["Кроссовки","Джинсы/Брюки","Обувь летняя","Ботинки/сапоги осень/зима","Туфли","Футболки","Поло","Кофты на ZIP","Свитер","Худи","Куртки лето/весна","Куртки осень/зима","Жилет","Костюм спортивный","Шапки","Бейсболки"];
@@ -100,14 +100,18 @@ const SLOT_CATS = {
  "Верхняя одежда":["Куртки лето/весна","Куртки осень/зима","Жилет"],
  "Спорт-костюм":["Костюм спортивный"]
 };
+const CAT_ICON = {
+ "Кроссовки":"\u{1F45F}","Джинсы/Брюки":"\u{1F456}","Обувь летняя":"\u{1F974}","Ботинки/сапоги осень/зима":"\u{1F97E}",
+ "Туфли":"\u{1F45E}","Футболки":"\u{1F455}","Поло":"\u{1F455}","Кофты на ZIP":"\u{1F9E5}","Свитер":"\u{1F9E6}",
+ "Худи":"\u{1F9BC}","Куртки лето/весна":"\u{1F9E5}","Куртки осень/зима":"\u{1F9E5}","Жилет":"\u{1F9BA}",
+ "Костюм спортивный":"\u{1F94B}","Шапки":"\u{1F9E3}","Бейсболки":"\u{1F9E2}"
+};
+function catIcon(c){ return CAT_ICON[c] || "\u{1F454}"; }
 const COLOR_RE = [["лакир","черный"],["черн","черный"],["меланж","серый"],["серебр","серый"],["серый","серый"],["серая","серый"],["серое","серый"],["бел","белый"],["тельного","молочный"],["беж","бежевый"],["син","синий"],["голуб","голубой"],["мятн","голубой"],["коричн","коричневый"],["хаки","хаки"],["зелен","зеленый"],["болот","зеленый"],["бордо","бордовый"]];
 const COLD = ["черный","серый","белый","синий","голубой","бежевый","молочный"];
 const WARM = ["коричневый","хаки","зеленый","бордовый"];
 const CLASH = [["черный","коричневый"],["черный","бордовый"],["зеленый","бордовый"],["хаки","бордовый"]];
 const DOTC = {"черный":"#222","серый":"#999","белый":"#f4f4f4","синий":"#2c4e9e","голубой":"#7db4e8","коричневый":"#8b5a2b","бежевый":"#e0d0b0","хаки":"#a89b6a","зеленый":"#4a7d4a","бордовый":"#7c2230","молочный":"#f2ead8"};
-const CAT_EMOJI = {"Кроссовки":"👟","Джинсы/Брюки":"👖","Обувь летняя":"🩴","Ботинки/сапоги осень/зима":"🥾","Туфли":"👞","Футболки":"👕","Поло":"👕","Кофты на ZIP":"🧥","Свитер":"🧶","Худи":"🥼","Куртки лето/весна":"🧥","Куртки осень/зима":"🧥","Жилет":"🦺","Костюм спортивный":"🥋","Шапки":"🧣","Бейсболки":"🧢"};
-
-
 
 let DB = null, VIEW = "wardrobe", FILTERS = {q:"",cat:"",season:"",occ:"",status:"Активно"}, SEL = {};
 
@@ -176,7 +180,7 @@ function itemCard(it){
   const dot = DOTC[it.col] ? `<span class="dot" style="background:${DOTC[it.col]}"></span>` : "";
   const tags = (it.st==="Kill"?'<span class="tag kill">Kill</span>':'')+(it.st==="Новая"?'<span class="tag new">новое</span>':'');
   return `<div class="card" onclick="editItem('${it.id}')">
-    <div class="ph" data-ph="${it.id}" onclick="event.stopPropagation();quickPhoto('${it.id}')">${CAT_EMOJI[it.c]||"👔"}</div>
+    <div class="ph" data-ph="${it.id}" onclick="event.stopPropagation();quickPhoto('${it.id}')">${catIcon(it.c)}</div>
     <div class="nm">${dot}${it.n}</div>
     <div class="mt">${it.c}</div>
     <div>${tags}${it.s.map(s=>`<span class="tag">${s}</span>`).join("")}${it.o.map(o=>`<span class="tag">${o}</span>`).join("")}</div>
@@ -189,27 +193,28 @@ function fillPhotos(){
     });
   });
 }
+
+let QP_ID = null;
 function quickPhoto(id){
-  const inp = document.getElementById("quickPhotoInput");
-  inp.dataset.target = id;
-  inp.value = "";
-  inp.click();
+  QP_ID = id;
+  const el = document.getElementById("qph");
+  el.value = "";
+  el.click();
 }
-function quickPhotoApply(input){
-  const id = input.dataset.target; if(!id) return;
-  const f = input.files[0]; if(!f) return;
+function quickPhotoSave(inp){
+  if(!QP_ID || !inp.files[0]) return;
+  const f = inp.files[0];
   const r = new FileReader();
   r.onload = ()=>{
     const img = new Image();
     img.onload = ()=>{
-      const k = Math.min(1, 800/Math.max(img.width,img.height));
       const cv = document.createElement("canvas");
-      cv.width = img.width*k; cv.height = img.height*k;
-      cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
-      const d = cv.toDataURL("image/jpeg",0.8);
-      photoPut(id, d);
-      const el = document.querySelector('[data-ph="'+id+'"]');
-      if(el) el.innerHTML = '<img src="'+d+'">';
+      const s = Math.min(1, 900/Math.max(img.width, img.height));
+      cv.width = Math.round(img.width*s); cv.height = Math.round(img.height*s);
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      photoPut(QP_ID, cv.toDataURL("image/jpeg", 0.8));
+      QP_ID = null;
+      draw();
     };
     img.src = r.result;
   };
@@ -548,21 +553,25 @@ async function ghSave(){
   if(!ghToken() && !ghAskToken()) return;
   if(!confirm("Сохранить данные этого устройства в облако? То, что сейчас лежит в облаке, будет заменено.")) return;
   try{
-    cloudPack(pack=>{
-      const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(pack))));
-      fetch("https://api.github.com/repos/"+DATA_REPO+"/contents/db.json",
-        {headers:{Authorization:"Bearer "+ghToken()}})
-      .then(async r0=>{
+    cloudPack(async pack=>{
+      try{
+        const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(pack))));
+        const url = "https://api.github.com/repos/"+DATA_REPO+"/contents/db.json";
+        const auth = {Authorization:"Bearer "+ghToken()};
         let sha = null;
-        if(r0.ok){ const j0 = await r0.json().catch(()=>null); if(j0 && j0.sha) sha = j0.sha; }
-        return fetch("https://api.github.com/repos/"+DATA_REPO+"/contents/db.json",
-          {method:"PUT", headers:{Authorization:"Bearer "+ghToken(), "Content-Type":"application/json"},
-           body:JSON.stringify({message:"sync from device "+new Date().toLocaleString(), content:b64, sha:sha})});
-      })
-      .then(async r=>{
-        if(r.ok) alert("Сохранено в облако ✅");
+        const gr = await fetch(url, {headers:auth});
+        if(gr.ok){ const gj = await gr.json(); sha = gj.sha; }
+        else if(gr.status !== 404){
+          const j = await gr.json().catch(()=>({}));
+          alert("Ошибка сохранения: "+(j.message||gr.status));
+          return;
+        }
+        const body = {message:"sync from device "+new Date().toLocaleString(), content:b64};
+        if(sha) body.sha = sha;
+        const r = await fetch(url, {method:"PUT", headers:{...auth,"Content-Type":"application/json"}, body:JSON.stringify(body)});
+        if(r.ok) alert("Сохранено в облако \u2705");
         else { const j = await r.json().catch(()=>({})); alert("Ошибка сохранения: "+(j.message||r.status)); }
-      }).catch(e=>alert("Ошибка сети: "+e.message));
+      }catch(e){ alert("Ошибка сети: "+e.message); }
     });
   }catch(e){ alert("Ошибка: "+e.message); }
 }
