@@ -124,8 +124,8 @@ function compat(a,b){
   return "mid";
 }
 function matches(it, occ, season){
-  const o = occ==="Любой" || it.o.includes(occ);
-  const s = season==="Любой" || it.s.includes(season) || it.s.includes("Всесезон");
+  const o = occ==="Любой" || !(it.o||[]).length || it.o.includes(occ);
+  const s = season==="Любой" || !(it.s||[]).length || it.s.includes(season) || it.s.includes("Всесезон");
   return o && s;
 }
 
@@ -375,8 +375,8 @@ function drawBuilder(){
   const chosen = SLOT_ORDER.map(s=>SEL[s]).filter(Boolean);
   document.getElementById("view").innerHTML = `
   <div class="bar">
-    <select onchange="SEL.occ=this.value;SEL={};drawBuilder()">${["Работа","Отдых","Выход"].map(o=>`<option ${occ===o?'selected':''}>${o}</option>`).join("")}</select>
-    <select onchange="SEL.season=this.value;SEL={};drawBuilder()">${["Всесезон","Лето","Весна-Осень","Зима"].map(s=>`<option ${season===s?'selected':''}>${s}</option>`).join("")}</select>
+    <select onchange="SEL={};SEL.occ=this.value;drawBuilder()">${["Работа","Отдых","Выход"].map(o=>`<option ${occ===o?'selected':''}>${o}</option>`).join("")}</select>
+    <select onchange="SEL={};SEL.season=this.value;drawBuilder()">${["Всесезон","Лето","Весна-Осень","Зима"].map(s=>`<option ${season===s?'selected':''}>${s}</option>`).join("")}</select>
     <button class="btn gray" onclick="randomFit()">🎲 Случайно</button>
   </div>
   ${body}
