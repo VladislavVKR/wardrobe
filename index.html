@@ -72,7 +72,7 @@ main{padding:12px 14px 90px}
 </head>
 <body>
 <header>
-<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v6</small></h1>
+<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v6.3</small></h1>
 <div class="hbtns">
 <button onclick="exportCSV()">Excel (CSV)</button>
 <button onclick="backup()">Бэкап</button>
@@ -110,6 +110,7 @@ const CAT_EMOJI = {"Кроссовки":"👟","Джинсы/Брюки":"👖",
 
 
 let DB = null, VIEW = "wardrobe", FILTERS = {q:"",cat:"",season:"",occ:"",status:"Активно"}, SEL = {};
+let SELQ = "";
 
 function detectColor(n){ n = n.toLowerCase(); for(const [r,c] of COLOR_RE) if(n.includes(r)) return c; return ""; }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
@@ -169,7 +170,7 @@ function photoGet(id, cb){
 /* ---------- rendering ---------- */
 const NAV = [["wardrobe","Гардероб"],["builder","Собрать образ"],["outfits","Мои образы"],["purchases","Покупки"],["stats","Статистика"]];
 function drawNav(){
-  document.getElementById("nav").innerHTML = NAV.map(n=>`<button class="${VIEW===n[0]?'on':''}" onclick="VIEW='${n[0]}';SEL={};draw()">${n[1]}</button>`).join("");
+  document.getElementById("nav").innerHTML = NAV.map(n=>`<button class="${VIEW===n[0]?'on':''}" onclick="VIEW='${n[0]}';SEL={};SELQ='';draw()">${n[1]}</button>`).join("");
 }
 function draw(){ drawNav();
   if(VIEW==="wardrobe") drawWardrobe();
@@ -350,14 +351,15 @@ function viewPhotoFull(u){
 function closeModal(){ document.getElementById("modalHost").innerHTML = ""; }
 
 /* ---------- builder ---------- */
-function drawBuilder(){
+function bBodyHTML(){
   let occ = SEL.occ || "Работа", season = SEL.season || "Всесезон";
   const active = DB.items.filter(it=>it.st==="Активно"||it.st==="Новая");
-  const body = SLOT_ORDER.map(slot=>{
+  const q = SELQ.trim().toLowerCase();
+  return SLOT_ORDER.map(slot=>{
     if(slot==="Спорт-костюм" && occ!=="Отдых") return "";
     const cats = SLOT_CATS[slot];
-    const cands = active.filter(it=>cats.includes(it.c) && matches(it,occ,season));
-    if(!cands.length) return `<div class="slot"><h3>${slot} <span class="cnt">— нет подходящих</span></h3></div>`;
+    const cands = active.filter(it=>cats.includes(it.c) && matches(it,occ,season) && (!q || it.n.toLowerCase().includes(q)));
+    if(!cands.length) return `<div class="slot" data-slot="${slot}"><h3>${slot} <span class="cnt">— ${q?("нет по запросу «"+SELQ+"»"):"нет подходящих"}</span></h3></div>`;
     const chips = cands.map(it=>{
       let mark = "";
       const chosenSame = Object.values(SEL).filter(v=>v&&v.id!==it.id).map(v=>v.col);
@@ -370,30 +372,55 @@ function drawBuilder(){
       const sel = SEL[slot] && SEL[slot].id===it.id;
       return `<div class="chip ${sel?'sel':''}" onclick="pickSlot('${slot}','${it.id}')">${it.n}${mark}</div>`;
     }).join("");
-    return `<div class="slot"><h3>${slot} <span class="cnt">— ${cands.length} вариантов</span></h3><div class="chips">${chips}</div></div>`;
+    return `<div class="slot" data-slot="${slot}"><h3>${slot} <span class="cnt">— ${cands.length} вариантов</span></h3><div class="chips">${chips}</div></div>`;
   }).join("");
-  const chosen = SLOT_ORDER.map(s=>SEL[s]).filter(Boolean);
+}
+function drawBBody(){
+  const el = document.getElementById("bbody");
+  if(!el) return;
+  const olds = {};
+  el.querySelectorAll(".slot[data-slot]").forEach(s=>{
+    const st = s.querySelector(".chips");
+    olds[s.dataset.slot] = st ? st.scrollLeft : 0;
+  });
+  el.innerHTML = bBodyHTML();
+  el.querySelectorAll(".slot[data-slot]").forEach(s=>{
+    const st = s.querySelector(".chips");
+    if(st && olds[s.dataset.slot]) st.scrollLeft = olds[s.dataset.slot];
+  });
+  SLOT_ORDER.forEach(slot=>{
+    const chip = el.querySelector('.slot[data-slot="'+slot+'"] .chip.sel');
+    if(chip) chip.scrollIntoView({block:"nearest", inline:"center"});
+  });
+  const cnt = SLOT_ORDER.map(s=>SEL[s]).filter(Boolean);
+  const sc = document.getElementById("selcount");
+  if(sc) sc.textContent = cnt.length? "Выбрано: "+cnt.length : "Выбирай вещи по слотам выше";
+}
+function bSearch(v){ SELQ = v; clearTimeout(searchTimer); searchTimer = setTimeout(drawBBody, 300); }
+function drawBuilder(){
+  let occ = SEL.occ || "Работа", season = SEL.season || "Всесезон";
   document.getElementById("view").innerHTML = `
   <div class="bar">
-    <select onchange="SEL={};SEL.occ=this.value;drawBuilder()">${["Работа","Отдых","Выход"].map(o=>`<option ${occ===o?'selected':''}>${o}</option>`).join("")}</select>
-    <select onchange="SEL={};SEL.season=this.value;drawBuilder()">${["Всесезон","Лето","Весна-Осень","Зима"].map(s=>`<option ${season===s?'selected':''}>${s}</option>`).join("")}</select>
+    <select onchange="SEL.occ=this.value;drawBuilder()">${["Работа","Отдых","Выход"].map(o=>`<option ${occ===o?'selected':''}>${o}</option>`).join("")}</select>
+    <select onchange="SEL.season=this.value;drawBuilder()">${["Всесезон","Лето","Весна-Осень","Зима"].map(s=>`<option ${season===s?'selected':''}>${s}</option>`).join("")}</select>
+    <input id="bq" placeholder="Поиск вещи…" value="${SELQ.replace(/"/g,'&quot;')}" oninput="bSearch(this.value)" style="flex:1;min-width:120px;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;font-size:14px">
     <button class="btn gray" onclick="randomFit()">🎲 Случайно</button>
   </div>
-  ${body}
+  <div id="bbody">${bBodyHTML()}</div>
   <div class="selbar"><div class="row">
-    <div style="flex:1;font-size:13px">${chosen.length? "Выбрано: "+chosen.length : "Выбирай вещи по слотам выше"}</div>
+    <div style="flex:1;font-size:13px" id="selcount">${SLOT_ORDER.map(s=>SEL[s]).filter(Boolean).length? "Выбрано: "+SLOT_ORDER.map(s=>SEL[s]).filter(Boolean).length : "Выбирай вещи по слотам выше"}</div>
     <button class="btn" onclick="saveOutfit()">Сохранить образ</button>
-    <button class="btn gray" onclick="SEL={};drawBuilder()">Сброс</button>
+    <button class="btn gray" onclick="SEL={};SELQ='';drawBuilder()">Сброс</button>
   </div></div>`;
 }
 function pickSlot(slot, id){
   if(SEL[slot] && SEL[slot].id===id) delete SEL[slot];
   else SEL[slot] = DB.items.find(x=>x.id===id);
-  drawBuilder();
+  drawBBody();
 }
 function randomFit(){
   const occ = SEL.occ || "Работа", season = SEL.season || "Всесезон";
-  SEL = {occ, season};
+  SEL = {occ, season}; SELQ = "";
   const active = DB.items.filter(it=>it.st==="Активно"||it.st==="Новая");
   SLOT_ORDER.forEach(slot=>{
     if(slot==="Спорт-костюм" && occ!=="Отдых") return;
