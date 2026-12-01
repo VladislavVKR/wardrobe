@@ -72,7 +72,7 @@ main{padding:12px 14px 90px}
 </head>
 <body>
 <header>
-<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v5</small></h1>
+<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v6</small></h1>
 <div class="hbtns">
 <button onclick="exportCSV()">Excel (CSV)</button>
 <button onclick="backup()">Бэкап</button>
@@ -284,6 +284,7 @@ function editItem(id){
       <label>Статус</label><select id="f-st">${["Активно","Новая","Kill","Убрать (не ношу)"].map(s=>`<option ${it.st===s?'selected':''}>${s}</option>`).join("")}</select>
       <label>Дата покупки</label><input type="date" id="f-buy" value="${it.buy||''}">
       <label>Срок службы, мес. (для учёта износа)</label><input type="number" id="f-life" value="${it.life||''}" placeholder="напр. 24">
+      <label>Цена, ₽</label><input type="number" inputmode="decimal" id="f-price" value="${it.price||''}" placeholder="напр. 8990">
       <label>Заметки</label><textarea id="f-note" rows="2">${it.note||''}</textarea>
       <div class="mbtns">
         <button class="btn" style="flex:2" onclick="saveItem()">Сохранить</button>
@@ -316,6 +317,7 @@ function delPhoto(){
   photoPut(CUR.id, null);
   const el = document.getElementById("phbox"); el.innerHTML = "📷"; delete el.dataset.new;
 }
+function parsePrice(v){ if(v==null) return ""; const x=String(v).replace(/[\u00A0 ]/g,"").replace(",","."); const n=parseFloat(x); return isFinite(n)&&n>0?n:""; }
 function saveItem(){
   const it = CUR || {id: uid()};
   it.n = document.getElementById("f-n").value.trim() || "Без названия";
@@ -326,6 +328,7 @@ function saveItem(){
   it.st = document.getElementById("f-st").value;
   it.buy = document.getElementById("f-buy").value;
   it.life = document.getElementById("f-life").value;
+  it.price = parsePrice(document.getElementById("f-price").value);
   it.note = document.getElementById("f-note").value.trim();
   if(!CUR) DB.items.push(it);
   const ph = document.getElementById("phbox").dataset.new;
@@ -490,6 +493,7 @@ function drawStats(){
     ${wornOut.length? wornOut.map(it=>`<li>⚠️ ${it.n} <span class="num">${it.buy}</span></li>`).join("") : '<div class="empty">Замены не требуются</div>'}
     ${soon.length? '<li style="color:var(--warn)">Скоро истечёт срок:</li>'+soon.map(it=>`<li>⏳ ${it.n} <span class="num">${it.buy}</span></li>`).join("") : ''}
   </div>
+  <div class="statblock"><h3>💰 Бюджет гардероба</h3>${(function(){const pr=active.filter(it=>it.price>0);if(!pr.length) return '<div style="color:#8a8a8e">Цены не заполнены — откройте карточки и добавьте цену, бюджет посчитается сам.</div>';const total=pr.reduce((a,it)=>a+it.price,0);const byCat={}; pr.forEach(it=>{byCat[it.c]=(byCat[it.c]||0)+it.price});const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);return '<li><b>Сумма активного гардероба: <span class="num">'+total.toLocaleString("ru-RU")+' ₽</span></b> <span style="color:#8a8a8e">('+pr.length+' вещ.)</span></li>'+cats.map(function(p){return '<li>'+p[0]+': <span class="num">'+p[1].toLocaleString("ru-RU")+' ₽</span></li>';}).join("");})()}</div>
   <div class="statblock"><h3>📊 Всего</h3>
     <li>Вещей: <span class="num">${DB.items.length}</span></li>
     <li>Активных: <span class="num">${active.length}</span></li>
@@ -504,8 +508,8 @@ function download(name, blob){
   a.href = URL.createObjectURL(blob); a.download = name; a.click();
 }
 function exportCSV(){
-  const rows = [["Название","Категория","Цвет","Сезон","Повод","Статус","Дата покупки","Срок службы, мес","Сколько раз надевал","Заметки"]];
-  DB.items.forEach(it=>rows.push([it.n,it.c,it.col||"",it.s.join(" / "),it.o.join(" / "),it.st,it.buy||"",it.life||"",DB.log.filter(l=>l.i===it.id).length,it.note||""]));
+  const rows = [["Название","Категория","Цвет","Сезон","Повод","Статус","Дата покупки","Срок службы, мес","Сколько раз надевал","Цена ₽","Заметки"]];
+  DB.items.forEach(it=>rows.push([it.n,it.c,it.col||"",it.s.join(" / "),it.o.join(" / "),it.st,it.buy||"",it.life||"",it.price||"",DB.log.filter(l=>l.i===it.id).length,it.note||""]));
   const csv = "\ufeff"+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(";")).join("\n");
   download("garderob_export.csv", new Blob([csv],{type:"text/csv"}));
 }
