@@ -72,7 +72,7 @@ main{padding:12px 14px 90px}
 </head>
 <body>
 <header>
-<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v6.3</small></h1>
+<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v6.4</small></h1>
 <div class="hbtns">
 <button onclick="exportCSV()">Excel (CSV)</button>
 <button onclick="backup()">Бэкап</button>
@@ -88,24 +88,28 @@ main{padding:12px 14px 90px}
 <input type="file" id="quickPhotoInput" accept="image/*" style="display:none" onchange="quickPhotoApply(this)">
 
 <script>
-const CATS = ["Кроссовки","Джинсы/Брюки","Обувь летняя","Ботинки/сапоги осень/зима","Туфли","Футболки","Поло","Кофты на ZIP","Свитер","Худи","Куртки лето/весна","Куртки осень/зима","Жилет","Костюм спортивный","Шапки","Бейсболки"];
+const BASE_CATS = ["Кроссовки","Джинсы/Брюки","Шорты","Обувь летняя","Ботинки/сапоги осень/зима","Туфли","Футболки","Поло","Кофты на ZIP","Свитер","Худи","Куртки лето/весна","Куртки осень/зима","Жилет","Костюм спортивный","Шапки","Бейсболки"];
+let CATS = BASE_CATS.slice();
+let CUSTOM = [];
+function loadCustomCats(){ CUSTOM = JSON.parse(localStorage.getItem("custom_cats")||"[]"); CATS = BASE_CATS.concat(CUSTOM); }
 const SEASONS = ["Всесезон","Лето","Весна-Осень","Зима"];
 const OCCS = ["Работа","Отдых","Выход"];
 const SLOT_ORDER = ["Обувь","Низ","Базовый верх","Второй слой","Верхняя одежда","Спорт-костюм"];
 const SLOT_CATS = {
  "Обувь":["Кроссовки","Обувь летняя","Ботинки/сапоги осень/зима","Туфли"],
- "Низ":["Джинсы/Брюки"],
+ "Низ":["Джинсы/Брюки","Шорты"],
  "Базовый верх":["Футболки","Поло"],
  "Второй слой":["Кофты на ZIP","Свитер","Худи"],
  "Верхняя одежда":["Куртки лето/весна","Куртки осень/зима","Жилет"],
  "Спорт-костюм":["Костюм спортивный"]
 };
-const COLOR_RE = [["лакир","черный"],["черн","черный"],["меланж","серый"],["серебр","серый"],["серый","серый"],["серая","серый"],["серое","серый"],["бел","белый"],["тельного","молочный"],["беж","бежевый"],["син","синий"],["голуб","голубой"],["мятн","голубой"],["коричн","коричневый"],["хаки","хаки"],["зелен","зеленый"],["болот","зеленый"],["бордо","бордовый"]];
+const COLORS = ["черный","серый","белый","синий","голубой","бежевый","молочный","коричневый","хаки","зеленый","бордовый"];
+const COLOR_RE = [["лакир","черный"],["черн","черный"],["меланж","серый"],["серебр","серый"],["серый","серый"],["серая","серый"],["ерая","серый"],["серое","серый"],["ерые","серый"],["серые","серый"],["бел","белый"],["молочн","молочный"],["тельного","молочный"],["телесн","молочный"],["беж","бежевый"],["син","синий"],["голуб","голубой"],["мятн","голубой"],["коричн","коричневый"],["светло коричн","коричневый"],["хаки","хаки"],["зелен","зеленый"],["болот","зеленый"],["бордо","бордовый"]];
 const COLD = ["черный","серый","белый","синий","голубой","бежевый","молочный"];
 const WARM = ["коричневый","хаки","зеленый","бордовый"];
 const CLASH = [["черный","коричневый"],["черный","бордовый"],["зеленый","бордовый"],["хаки","бордовый"]];
 const DOTC = {"черный":"#222","серый":"#999","белый":"#f4f4f4","синий":"#2c4e9e","голубой":"#7db4e8","коричневый":"#8b5a2b","бежевый":"#e0d0b0","хаки":"#a89b6a","зеленый":"#4a7d4a","бордовый":"#7c2230","молочный":"#f2ead8"};
-const CAT_EMOJI = {"Кроссовки":"👟","Джинсы/Брюки":"👖","Обувь летняя":"🩴","Ботинки/сапоги осень/зима":"🥾","Туфли":"👞","Футболки":"👕","Поло":"👕","Кофты на ZIP":"🧥","Свитер":"🧶","Худи":"🥼","Куртки лето/весна":"🧥","Куртки осень/зима":"🧥","Жилет":"🦺","Костюм спортивный":"🥋","Шапки":"🧣","Бейсболки":"🧢"};
+const CAT_EMOJI = {"Кроссовки":"👟","Джинсы/Брюки":"👖","Шорты":"🩳","Обувь летняя":"🩴","Ботинки/сапоги осень/зима":"🥾","Туфли":"👞","Футболки":"👕","Поло":"👕","Кофты на ZIP":"🧥","Свитер":"🧶","Худи":"🥼","Куртки лето/весна":"🧥","Куртки осень/зима":"🧥","Жилет":"🦺","Костюм спортивный":"🥋","Шапки":"🧣","Бейсболки":"🧢"};
 
 
 
@@ -278,8 +282,9 @@ function editItem(id){
       <input type="file" id="phfile" accept="image/*" capture="environment" style="display:none" onchange="pickPhoto(this)">
       ${CUR?`<button class="btn danger" style="width:100%;margin-top:6px" onclick="delPhoto()">Удалить фото</button>`:""}
       <label>Название</label><input id="f-n" value="${(it.n||'').replace(/"/g,'&quot;')}">
-      <label>Категория</label><select id="f-c">${CATS.map(c=>`<option ${it.c===c?'selected':''}>${c}</option>`).join("")}</select>
-      <label>Цвет</label><input id="f-col" value="${it.col||''}" placeholder="черный, синий, бежевый...">
+      <label>Категория</label><select id="f-c">${CATS.map(c=>`<option ${it.c===c?'selected':''}>${c}</option>`).join("")}<option value="__custom__">＋ Своя категория…</option></select>
+      <label>Цвет</label><input id="f-col" list="colorlist" value="${it.col||''}" placeholder="черный, синий, бежевый...">
+      <datalist id="colorlist">${COLORS.map(c=>`<option value="${c}">`).join("")}</datalist>
       <label>Сезон (можно несколько)</label><div>${SEASONS.map(s=>`<label style="display:inline;font-size:14px;color:var(--ink);margin-right:12px"><input type="checkbox" class="f-s" value="${s}" ${it.s.includes(s)?'checked':''}> ${s}</label>`).join("")}</div>
       <label>Повод</label><div>${OCCS.map(o=>`<label style="display:inline;font-size:14px;color:var(--ink);margin-right:12px"><input type="checkbox" class="f-o" value="${o}" ${it.o.includes(o)?'checked':''}> ${o}</label>`).join("")}</div>
       <label>Статус</label><select id="f-st">${["Активно","Новая","Kill","Убрать (не ношу)"].map(s=>`<option ${it.st===s?'selected':''}>${s}</option>`).join("")}</select>
@@ -322,7 +327,15 @@ function parsePrice(v){ if(v==null) return ""; const x=String(v).replace(/[\u00A
 function saveItem(){
   const it = CUR || {id: uid()};
   it.n = document.getElementById("f-n").value.trim() || "Без названия";
-  it.c = document.getElementById("f-c").value;
+  let cv = document.getElementById("f-c").value;
+  if(cv==="__custom__"){
+    const nn = prompt("Название новой категории:");
+    if(nn && nn.trim()){
+      cv = nn.trim();
+      if(!CATS.includes(cv)){ CUSTOM.push(cv); localStorage.setItem("custom_cats", JSON.stringify(CUSTOM)); CATS.push(cv); }
+    } else cv = CATS[0];
+  }
+  it.c = cv;
   it.col = document.getElementById("f-col").value.trim().toLowerCase() || detectColor(it.n);
   it.s = [...document.querySelectorAll(".f-s:checked")].map(x=>x.value);
   it.o = [...document.querySelectorAll(".f-o:checked")].map(x=>x.value);
@@ -513,8 +526,8 @@ function drawStats(){
   <div class="statblock"><h3>🕸 Пылится (не надевал больше 6 мес.)</h3>
     ${dusty.length? dusty.map(w=>`<li>${w.it.n} <span class="num">${w.last?w.last.slice(0,7):"никогда"}</span></li>`).join("") : '<div class="empty">Всё в деле 👍</div>'}
   </div>
-  <div class="statblock"><h3>🔄 Дубли (категория + цвет)</h3>
-    ${dups.length? dups.map(([k,v])=>`<li>${k}<div style="color:var(--mut);font-size:12px">${v.join(" · ")}</div></li>`).join("") : '<div class="empty">Дублей не найдено</div>'}
+  <div class="statblock"><h3>🔄 Возможные дубли (категория + цвет) — для проверки</h3>
+    ${dups.length? dups.map(([k,v])=>`<li>${k}<div style="color:var(--mut);font-size:12px">${v.join(" · ")}</div><div style="color:var(--mut);font-size:11px;margin-top:4px">Если это одна вещь — лишние карточки удали через корзину 🗑 в самой карточке</div></li>`).join("") : '<div class="empty">Дублей не найдено</div>'}
   </div>
   <div class="statblock"><h3>🧵 Пора менять (износ)</h3>
     ${wornOut.length? wornOut.map(it=>`<li>⚠️ ${it.n} <span class="num">${it.buy}</span></li>`).join("") : '<div class="empty">Замены не требуются</div>'}
@@ -529,6 +542,15 @@ function drawStats(){
   </div>`;
 }
 
+/* ---------- автоцвета и склейка дублей ---------- */
+function autoFillColors(){
+  if(DB.autocolor) return;
+  let n = 0;
+  DB.items.forEach(it=>{ if(!it.col){ const c = detectColor(it.n); if(c){ it.col = c; n++; } } });
+  DB.autocolor = true;
+  saveDB();
+}
+
 /* ---------- export / backup ---------- */
 function download(name, blob){
   const a = document.createElement("a");
@@ -536,7 +558,7 @@ function download(name, blob){
 }
 function exportCSV(){
   const rows = [["Название","Категория","Цвет","Сезон","Повод","Статус","Дата покупки","Срок службы, мес","Сколько раз надевал","Цена ₽","Заметки"]];
-  DB.items.forEach(it=>rows.push([it.n,it.c,it.col||"",it.s.join(" / "),it.o.join(" / "),it.st,it.buy||"",it.life||"",it.price||"",DB.log.filter(l=>l.i===it.id).length,it.note||""]));
+  DB.items.forEach(it=>rows.push([it.n,it.c,it.col||"",it.s.join(" / "),it.o.join(" / "),it.st,it.buy||"",it.life||"",DB.log.filter(l=>l.i===it.id).length,it.price||"",it.note||""]));
   const csv = "\ufeff"+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(";")).join("\n");
   download("garderob_export.csv", new Blob([csv],{type:"text/csv"}));
 }
@@ -557,17 +579,19 @@ function restore(input){
   const f = input.files[0]; if(!f) return;
   const r = new FileReader();
   r.onload = ()=>{
-    try{
-      const d = JSON.parse(r.result);
-      DB = {items:d.items, outfits:d.outfits||[], purchases:d.purchases||[], log:d.log||[]};
-      saveDB();
-      openIDB(()=>{
-        const tx = idb.transaction("p","readwrite");
-        tx.objectStore("p").clear();
-        Object.entries(d.photos||{}).forEach(([k,v])=>tx.objectStore("p").put(v,k));
-        tx.oncomplete = ()=>{ alert("Восстановлено: "+DB.items.length+" вещей"); draw(); };
-      });
-    }catch(e){ alert("Не удалось прочитать файл бэкапа"); }
+    let d = null;
+    try{ d = JSON.parse(r.result); }catch(e){ alert("Не удалось прочитать файл бэкапа"); return; }
+    if(!d || !d.items || !d.items.length){ alert("В файле нет базы гардероба"); return; }
+    if(!confirm("Заменить данные этого устройства на данные из бэкапа ("+d.items.length+" вещей)? Текущее содержимое будет удалено.")) return;
+    DB = {items:d.items, outfits:d.outfits||[], purchases:d.purchases||[], log:d.log||[]};
+    ensureIds();
+    saveDB();
+    openIDB(()=>{
+      const tx = idb.transaction("p","readwrite");
+      tx.objectStore("p").clear();
+      Object.entries(d.photos||{}).forEach(([k,v])=>tx.objectStore("p").put(v,k));
+      tx.oncomplete = ()=>{ alert("Восстановлено: "+DB.items.length+" вещей"); draw(); };
+    });
   };
   r.readAsText(f);
 }
@@ -641,7 +665,7 @@ async function ghLoad(){
   }catch(e){ alert("Ошибка: "+e.message); }
 }
 
-openIDB(()=>{ loadDB(); draw(); });
+openIDB(()=>{ loadDB(); loadCustomCats(); autoFillColors(); draw(); });
 </script>
 </body>
 </html>
