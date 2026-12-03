@@ -72,7 +72,7 @@ main{padding:12px 14px 90px}
 </head>
 <body>
 <header>
-<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v6.4</small></h1>
+<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v6.5</small></h1>
 <div class="hbtns">
 <button onclick="exportCSV()">Excel (CSV)</button>
 <button onclick="backup()">Бэкап</button>
@@ -91,7 +91,17 @@ main{padding:12px 14px 90px}
 const BASE_CATS = ["Кроссовки","Джинсы/Брюки","Шорты","Обувь летняя","Ботинки/сапоги осень/зима","Туфли","Футболки","Поло","Кофты на ZIP","Свитер","Худи","Куртки лето/весна","Куртки осень/зима","Жилет","Костюм спортивный","Шапки","Бейсболки"];
 let CATS = BASE_CATS.slice();
 let CUSTOM = [];
-function loadCustomCats(){ CUSTOM = JSON.parse(localStorage.getItem("custom_cats")||"[]"); CATS = BASE_CATS.concat(CUSTOM); }
+function loadCustomCats(){
+  CUSTOM = JSON.parse(localStorage.getItem("custom_cats")||"[]");
+  CUSTOM = CUSTOM.filter(c=>c && !BASE_CATS.includes(c));
+  CATS = BASE_CATS.concat(CUSTOM);
+  const slots = JSON.parse(localStorage.getItem("custom_cat_slots")||"{}");
+  Object.entries(slots).forEach(([s,cs])=>{
+    if(!SLOT_CATS[s]) return;
+    cs.forEach(c=>{ if(CUSTOM.includes(c) && !SLOT_CATS[s].includes(c)) SLOT_CATS[s].push(c); });
+  });
+}
+function sortedCats(){ return CATS.slice().sort((a,b)=>a.localeCompare(b,"ru")); }
 const SEASONS = ["Всесезон","Лето","Весна-Осень","Зима"];
 const OCCS = ["Работа","Отдых","Выход"];
 const SLOT_ORDER = ["Обувь","Низ","Базовый верх","Второй слой","Верхняя одежда","Спорт-костюм"];
@@ -103,23 +113,104 @@ const SLOT_CATS = {
  "Верхняя одежда":["Куртки лето/весна","Куртки осень/зима","Жилет"],
  "Спорт-костюм":["Костюм спортивный"]
 };
-const COLORS = ["черный","серый","белый","синий","голубой","бежевый","молочный","коричневый","хаки","зеленый","бордовый"];
+const COLORS = ["белый","черный","серый","бежевый","молочный","коричневый","хаки","синий","голубой","зеленый","бордовый","красный","розовый","фиолетовый","желтый","оранжевый","золотистый"];
 const COLOR_RE = [["лакир","черный"],["черн","черный"],["меланж","серый"],["серебр","серый"],["серый","серый"],["серая","серый"],["ерая","серый"],["серое","серый"],["ерые","серый"],["серые","серый"],["бел","белый"],["молочн","молочный"],["тельного","молочный"],["телесн","молочный"],["беж","бежевый"],["син","синий"],["голуб","голубой"],["мятн","голубой"],["коричн","коричневый"],["светло коричн","коричневый"],["хаки","хаки"],["зелен","зеленый"],["болот","зеленый"],["бордо","бордовый"]];
 const COLD = ["черный","серый","белый","синий","голубой","бежевый","молочный"];
 const WARM = ["коричневый","хаки","зеленый","бордовый"];
 const CLASH = [["черный","коричневый"],["черный","бордовый"],["зеленый","бордовый"],["хаки","бордовый"]];
-const DOTC = {"черный":"#222","серый":"#999","белый":"#f4f4f4","синий":"#2c4e9e","голубой":"#7db4e8","коричневый":"#8b5a2b","бежевый":"#e0d0b0","хаки":"#a89b6a","зеленый":"#4a7d4a","бордовый":"#7c2230","молочный":"#f2ead8"};
+const DOTC = {"белый":"#f4f4f4","черный":"#222","серый":"#999","бежевый":"#e0d0b0","молочный":"#f2ead8","коричневый":"#8b5a2b","хаки":"#a89b6a","синий":"#2c4e9e","голубой":"#7db4e8","зеленый":"#4a7d4a","бордовый":"#7c2230","красный":"#d33","розовый":"#f2a7c3","фиолетовый":"#7b4ea3","желтый":"#e6c93a","оранжевый":"#e67e22","золотистый":"#c9a227"};
 const CAT_EMOJI = {"Кроссовки":"👟","Джинсы/Брюки":"👖","Шорты":"🩳","Обувь летняя":"🩴","Ботинки/сапоги осень/зима":"🥾","Туфли":"👞","Футболки":"👕","Поло":"👕","Кофты на ZIP":"🧥","Свитер":"🧶","Худи":"🥼","Куртки лето/весна":"🧥","Куртки осень/зима":"🧥","Жилет":"🦺","Костюм спортивный":"🥋","Шапки":"🧣","Бейсболки":"🧢"};
 
 
 
 let DB = null, VIEW = "wardrobe", FILTERS = {q:"",cat:"",season:"",occ:"",status:"Активно"}, SEL = {};
-let SELQ = "";
+let SELQ = ""; let HIGHLIGHT = "";
 
 function detectColor(n){ n = n.toLowerCase(); for(const [r,c] of COLOR_RE) if(n.includes(r)) return c; return ""; }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function today(){ return new Date().toISOString().slice(0,10); }
-function baseColor(c){ return c||"нейтр."; }
+const BASE_COLORS = ["белый","черный","серый","бежевый","молочный","коричневый","хаки","синий","голубой","зеленый","бордовый","красный","розовый","фиолетовый","желтый","оранжевый","золотистый"];
+const COL_SYN = {"меланж":"серый","графит":"серый","серебро":"серый","мрамор":"белый","тельный":"молочный","телесный":"молочный","болотный":"хаки","мятный":"зеленый","лакир":"черный","ерая":"серый","ерые":"серый","мятная":"зеленый","мятные":"зеленый","болотная":"хаки","болотные":"хаки","тельная":"молочный","тельное":"молочный","тельные":"молочный","золотой":"золотистый"};
+const SYN_WORDS = ["меланж","графит","серебро","мрамор","тельный","телесный","болотный","мятный","лакир","золотой"];
+const SYN_FORMS = {"мятная":"мятный","мятные":"мятный","болотная":"болотный","болотные":"болотный","тельная":"тельный","тельное":"тельный","тельные":"тельный"};
+const COL_MODS = ["темно","светло","темный","светлый"];
+function normW(w){
+  w = (w||"").trim().toLowerCase();
+  if(BASE_COLORS.includes(w)) return w;
+  if(COL_SYN[w]) return COL_SYN[w];
+  let stem = null;
+  if(w.length>3 && (w.endsWith("ая")||w.endsWith("яя")||w.endsWith("ые")||w.endsWith("ие")||w.endsWith("ия"))) stem = w.slice(0,-2);
+  if(stem){ for(const suf of ["ый","ий","ой"]){ if(BASE_COLORS.includes(stem+suf)) return stem+suf; } }
+  for(const base of BASE_COLORS){
+    const st = base.slice(0,-2);
+    if(st.length>=3 && w.startsWith(st)) return base;
+  }
+  return "";
+}
+function colorBase(c){
+  if(!c) return "";
+  const ws = String(c).trim().toLowerCase().split(/\s+/);
+  for(let i=0;i<ws.length;i++){
+    if(ws[i]==="темно"||ws[i]==="светло"){
+      if(ws[i+1]){ const b = normW(ws[i+1]); if(b) return b; }
+      continue;
+    }
+    const b = normW(ws[i]);
+    if(b) return b;
+  }
+  return "";
+}
+function guessColorsFromName(n){
+  const ws = String(n||"").toLowerCase().split(/[^a-zа-яё]+/i).filter(Boolean);
+  const found = [];
+  for(const w of ws){
+    const b = normW(w);
+    if(b && BASE_COLORS.includes(b) && !found.includes(b)) found.push(b);
+    if(found.length>=2) break;
+  }
+  return found.join(" ");
+}
+function migrateColor(old){
+  const ws = old.split(/\s+/);
+  if(ws.length===2){
+    const i = ws.indexOf("хаки");
+    if(i>=0){
+      const other = ws[1-i];
+      if(other==="хаки" || normW(other)) return "хаки";
+    }
+    if(ws[1]==="темный"||ws[1]==="светлый"){
+      const b = normW(ws[0]);
+      if(b && BASE_COLORS.includes(b)) return (ws[1]==="темный"?"темно ":"светло ")+b;
+    }
+  }
+  let changed = false, ok = true;
+  const out = ws.map(w=>{
+    if(SYN_WORDS.includes(w)) return w;
+    if(SYN_FORMS[w]){ if(SYN_FORMS[w]!==w) changed = true; return SYN_FORMS[w]; }
+    if(w==="темно"||w==="светло") return w;
+    const b = normW(w);
+    if(b && BASE_COLORS.includes(b)){ if(b!==w) changed = true; return b; }
+    ok = false; return w;
+  });
+  if(!ok || !changed) return old;
+  return out.join(" ");
+}
+function migrateColorsAll(){
+  let n = 0;
+  DB.items.forEach(it=>{
+    const old = (it.col||"").trim().toLowerCase();
+    if(!old) return;
+    const nw = migrateColor(old);
+    if(nw && nw!==old){ it.col = nw; n++; }
+  });
+  if(n) saveDB();
+}
+function migrateColorV65(){
+  if(localStorage.getItem("migrate_color_v65")) return;
+  migrateColorsAll();
+  localStorage.setItem("migrate_color_v65","1");
+}
+function baseColor(c){ return colorBase(c) || "нейтр."; }
 
 function compat(a,b){
   if(a===b) return "ok";
@@ -185,12 +276,12 @@ function draw(){ drawNav();
 }
 
 function itemCard(it){
-  const dot = DOTC[it.col] ? `<span class="dot" style="background:${DOTC[it.col]}"></span>` : "";
+  const dot = DOTC[colorBase(it.col)] ? `<span class="dot" style="background:${DOTC[colorBase(it.col)]}"></span>` : "";
   const tags = (it.st==="Kill"?'<span class="tag kill">Kill</span>':'')+(it.st==="Новая"?'<span class="tag new">новое</span>':'');
   return `<div class="card" onclick="editItem('${it.id}')">
     <div class="ph" data-ph="${it.id}" onclick="event.stopPropagation();quickPhoto('${it.id}')">${CAT_EMOJI[it.c]||"👔"}</div>
     <div class="nm">${dot}${it.n}</div>
-    <div class="mt">${it.c}</div>
+    <div class="mt">${it.c}${(() => { const n = (DB.outfits||[]).filter(o=>o.ids&&o.ids.includes(it.id)).length; return n?` <span class="tag" style="margin-left:4px">🧩 ${n}</span>`:""; })()}</div>
     <div>${tags}${it.s.map(s=>`<span class="tag">${s}</span>`).join("")}${it.o.map(o=>`<span class="tag">${o}</span>`).join("")}</div>
   </div>`;
 }
@@ -257,7 +348,7 @@ function drawWardrobe(){
     <input type="text" placeholder="Поиск..." value="${f.q}" oninput="wfSearch(this.value)">
     <select onchange="FILTERS.cat=this.value;drawWardrobe()">
       <option value="">Все категории</option>
-      ${CATS.map(c=>`<option ${f.cat===c?'selected':''}>${c}</option>`).join("")}
+      ${sortedCats().map(c=>`<option ${f.cat===c?'selected':''}>${c}</option>`).join("")}
     </select>
     <select onchange="FILTERS.status=this.value;drawWardrobe()">
       ${["Активно","Kill","Новая","Убрать (не ношу)"].map(s=>`<option ${f.status===s?'selected':''}>${s}</option>`).join("")}
@@ -282,7 +373,14 @@ function editItem(id){
       <input type="file" id="phfile" accept="image/*" capture="environment" style="display:none" onchange="pickPhoto(this)">
       ${CUR?`<button class="btn danger" style="width:100%;margin-top:6px" onclick="delPhoto()">Удалить фото</button>`:""}
       <label>Название</label><input id="f-n" value="${(it.n||'').replace(/"/g,'&quot;')}">
-      <label>Категория</label><select id="f-c">${CATS.map(c=>`<option ${it.c===c?'selected':''}>${c}</option>`).join("")}<option value="__custom__">＋ Своя категория…</option></select>
+      <label>Категория</label><select id="f-c" onchange="document.getElementById('newcat-box').style.display=(this.value==='__custom__')?'block':'none'">${sortedCats().map(c=>`<option ${it.c===c?'selected':''}>${c}</option>`).join("")}<option value="__custom__">＋ Своя категория…</option></select>
+      <div id="newcat-box" style="display:none">
+        <label>Название новой категории</label>
+        <div style="display:flex;gap:8px">
+          <input id="f-newcat" placeholder="напр. Спорт" style="flex:1">
+          <select id="f-newslot" style="width:46%"><option value="">— слот —</option>${SLOT_ORDER.map(s=>`<option>${s}</option>`).join("")}</select>
+        </div>
+      </div>
       <label>Цвет</label><input id="f-col" list="colorlist" value="${it.col||''}" placeholder="черный, синий, бежевый...">
       <datalist id="colorlist">${COLORS.map(c=>`<option value="${c}">`).join("")}</datalist>
       <label>Сезон (можно несколько)</label><div>${SEASONS.map(s=>`<label style="display:inline;font-size:14px;color:var(--ink);margin-right:12px"><input type="checkbox" class="f-s" value="${s}" ${it.s.includes(s)?'checked':''}> ${s}</label>`).join("")}</div>
@@ -292,6 +390,8 @@ function editItem(id){
       <label>Срок службы, мес. (для учёта износа)</label><input type="number" id="f-life" value="${it.life||''}" placeholder="напр. 24">
       <label>Цена, ₽</label><input type="number" inputmode="decimal" id="f-price" value="${it.price||''}" placeholder="напр. 8990">
       <label>Заметки</label><textarea id="f-note" rows="2">${it.note||''}</textarea>
+      ${CUR?`<button class="btn gray" style="width:100%;margin-top:8px" onclick="showItemOutfits()">🧩 Образы с этой вещью</button>
+      <div id="item-outfits" style="display:none"></div>`:""}
       <div class="mbtns">
         <button class="btn" style="flex:2" onclick="saveItem()">Сохранить</button>
         <button class="btn gray" onclick="closeModal()">Отмена</button>
@@ -329,14 +429,27 @@ function saveItem(){
   it.n = document.getElementById("f-n").value.trim() || "Без названия";
   let cv = document.getElementById("f-c").value;
   if(cv==="__custom__"){
-    const nn = prompt("Название новой категории:");
-    if(nn && nn.trim()){
-      cv = nn.trim();
-      if(!CATS.includes(cv)){ CUSTOM.push(cv); localStorage.setItem("custom_cats", JSON.stringify(CUSTOM)); CATS.push(cv); }
+    const nnEl = document.getElementById("f-newcat");
+    const nn = nnEl ? nnEl.value.trim() : "";
+    if(nn){
+      const ex = CATS.find(c=>c.toLowerCase()===nn.toLowerCase());
+      if(ex){ cv = ex; }
+      else {
+        const slotEl = document.getElementById("f-newslot");
+        const slot = slotEl ? slotEl.value : "";
+        CUSTOM.push(nn); localStorage.setItem("custom_cats", JSON.stringify(CUSTOM)); CATS.push(nn);
+        if(slot && SLOT_CATS[slot]){
+          SLOT_CATS[slot].push(nn);
+          const slots = JSON.parse(localStorage.getItem("custom_cat_slots")||"{}");
+          (slots[slot]=slots[slot]||[]).push(nn);
+          localStorage.setItem("custom_cat_slots", JSON.stringify(slots));
+        }
+        cv = nn;
+      }
     } else cv = CATS[0];
   }
   it.c = cv;
-  it.col = document.getElementById("f-col").value.trim().toLowerCase() || detectColor(it.n);
+  it.col = document.getElementById("f-col").value.trim().toLowerCase() || guessColorsFromName(it.n);
   it.s = [...document.querySelectorAll(".f-s:checked")].map(x=>x.value);
   it.o = [...document.querySelectorAll(".f-o:checked")].map(x=>x.value);
   it.st = document.getElementById("f-st").value;
@@ -356,6 +469,17 @@ function delItemConfirm(){
 function delItem(){
   DB.items = DB.items.filter(x=>x.id!==CUR.id);
   saveDB(); closeModal(); draw();
+}
+function showItemOutfits(){
+  if(!CUR) return;
+  const el = document.getElementById("item-outfits");
+  if(!el) return;
+  if(el.style.display==="block"){ el.style.display = "none"; return; }
+  const list = (DB.outfits||[]).filter(o=>o.ids && o.ids.includes(CUR.id));
+  el.innerHTML = list.length
+    ? `<div class="chips" style="flex-wrap:wrap;margin-top:8px">${list.map(o=>`<div class="chip" onclick="HIGHLIGHT='${o.id}';closeModal();VIEW='outfits';SEL={};SELQ='';draw()">${o.name} <span style="color:var(--mut);font-size:11px">${o.date}</span></div>`).join("")}</div>`
+    : `<div class="empty" style="padding:10px">Пока не использовалась</div>`;
+  el.style.display = "block";
 }
 function viewPhotoFull(u){
   document.getElementById("modalHost").insertAdjacentHTML('beforeend',
@@ -456,15 +580,16 @@ function drawOutfits(){
   if(!DB.outfits.length){ v.innerHTML = '<div class="empty">Пока нет сохранённых образов.<br>Собери первый на вкладке «Собрать образ»</div>'; return; }
   v.innerHTML = DB.outfits.map(o=>{
     const items = o.ids.map(id=>DB.items.find(x=>x.id===id)).filter(Boolean);
-    return `<div class="outfit-card">
+    return `<div class="outfit-card"${HIGHLIGHT===o.id?' style="outline:3px solid var(--acc)"':''}>
       <b>${o.name}</b> <span class="date">· ${o.date} · надет ${o.wears} раз</span>
-      <ul>${items.map(it=>`<li>${it.n} <span style="color:var(--mut)">(${it.c})</span></li>`).join("")}</ul>
+      <ul>${items.map(it=>`<li style="cursor:pointer" onclick="editItem('${it.id}')">${it.n} <span style="color:var(--mut)">(${it.c})</span></li>`).join("")}</ul>
       <div class="rowbtns">
         <button class="btn" onclick="wearOutfit('${o.id}')">✅ Надел сегодня</button>
         <button class="btn danger" onclick="DB.outfits=DB.outfits.filter(x=>x.id!=='${o.id}');saveDB();drawOutfits()">Удалить</button>
       </div>
     </div>`;
   }).join("");
+  HIGHLIGHT = "";
 }
 function wearOutfit(id){
   const o = DB.outfits.find(x=>x.id===id);
@@ -477,7 +602,7 @@ function wearOutfit(id){
 function drawPurchases(){
   const cats = {};
   DB.items.forEach(it=>{ if(it.st==="Активно") cats[it.c]=(cats[it.c]||0)+1; });
-  const zero = CATS.filter(c=>!cats[c]);
+  const zero = sortedCats().filter(c=>!cats[c]);
   document.getElementById("view").innerHTML = `
   <div class="bar"><input type="text" id="p-in" placeholder="Что купить..." onkeydown="if(event.key==='Enter')addPurchase()">
   <button class="btn" onclick="addPurchase()">Добавить</button></div>
@@ -527,7 +652,7 @@ function drawStats(){
     ${dusty.length? dusty.map(w=>`<li>${w.it.n} <span class="num">${w.last?w.last.slice(0,7):"никогда"}</span></li>`).join("") : '<div class="empty">Всё в деле 👍</div>'}
   </div>
   <div class="statblock"><h3>🔄 Возможные дубли (категория + цвет) — для проверки</h3>
-    ${dups.length? dups.map(([k,v])=>`<li>${k}<div style="color:var(--mut);font-size:12px">${v.join(" · ")}</div><div style="color:var(--mut);font-size:11px;margin-top:4px">Если это одна вещь — лишние карточки удали через корзину 🗑 в самой карточке</div></li>`).join("") : '<div class="empty">Дублей не найдено</div>'}
+    ${dups.length? dups.map(([k,v])=>`<li>${k}<div style="color:var(--mut);font-size:12px">${v.join(" · ")}</div><div style="color:var(--mut);font-size:11px;margin-top:4px">Эти карточки совпали по категории и цвету — проверь глазами: возможно, это одна вещь в двух карточках</div></li>`).join("") : '<div class="empty">Дублей не найдено</div>'}
   </div>
   <div class="statblock"><h3>🧵 Пора менять (износ)</h3>
     ${wornOut.length? wornOut.map(it=>`<li>⚠️ ${it.n} <span class="num">${it.buy}</span></li>`).join("") : '<div class="empty">Замены не требуются</div>'}
@@ -546,7 +671,7 @@ function drawStats(){
 function autoFillColors(){
   if(DB.autocolor) return;
   let n = 0;
-  DB.items.forEach(it=>{ if(!it.col){ const c = detectColor(it.n); if(c){ it.col = c; n++; } } });
+  DB.items.forEach(it=>{ if(!it.col){ const c = guessColorsFromName(it.n); if(c){ it.col = c; n++; } } });
   DB.autocolor = true;
   saveDB();
 }
@@ -586,6 +711,7 @@ function restore(input){
     DB = {items:d.items, outfits:d.outfits||[], purchases:d.purchases||[], log:d.log||[]};
     ensureIds();
     saveDB();
+    migrateColorsAll();
     openIDB(()=>{
       const tx = idb.transaction("p","readwrite");
       tx.objectStore("p").clear();
@@ -621,6 +747,7 @@ function cloudUnpack(d, done){
   DB = {items:d.items, outfits:d.outfits||[], purchases:d.purchases||[], log:d.log||[]};
   ensureIds();
   saveDB();
+  migrateColorsAll();
   openIDB(()=>{
     const tx = idb.transaction("p","readwrite");
     tx.objectStore("p").clear();
@@ -665,7 +792,7 @@ async function ghLoad(){
   }catch(e){ alert("Ошибка: "+e.message); }
 }
 
-openIDB(()=>{ loadDB(); loadCustomCats(); autoFillColors(); draw(); });
+openIDB(()=>{ loadDB(); loadCustomCats(); migrateColorV65(); autoFillColors(); draw(); });
 </script>
 </body>
 </html>
