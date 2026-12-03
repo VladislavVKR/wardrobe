@@ -75,9 +75,9 @@ main{padding:12px 14px 90px}
 </head>
 <body>
 <header>
-<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v8.1.4</small></h1>
+<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v8.1.5</small></h1>
 <div class="hbtns">
-<button onclick="exportCSV()">Excel (CSV)</button><button onclick="document.getElementById('importFile').click()">📥 Импорт CSV</button><input type="file" id="importFile" accept=".csv" style="display:none" onchange="importCSV(this)">
+<button onclick="exportCSV()">Excel (.xls)</button><button onclick="document.getElementById('importFile').click()">📥 Импорт CSV</button><input type="file" id="importFile" accept=".csv" style="display:none" onchange="importCSV(this)">
 <button onclick="backup()">Бэкап</button>
 <button onclick="document.getElementById('restoreFile').click()">Восстановить</button>
 <input type="file" id="restoreFile" accept=".json" style="display:none" onchange="restore(this)">
@@ -794,7 +794,7 @@ function autoFillColors(){
   saveDB();
 }
 
-/* ---------- import CSV v8.1.4 ---------- */
+/* ---------- import CSV v8.1.5 ---------- */
 function csvParse(text){
   const headLine=(text.split("\n")[0]||"");
   function cntIn(s,ch){let c=0,inQ=false;for(let i=0;i<s.length;i++){const x=s[i];if(x==='"')inQ=!inQ;else if(x===ch&&!inQ)c++;}return c;}
@@ -888,10 +888,13 @@ function download(name, blob){
   a.href = URL.createObjectURL(blob); a.download = name; a.click();
 }
 function exportCSV(){
+  const esc = s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
   const rows = [["Название","Категория","Цвет","Размер","Сезон","Повод","Статус","Дата покупки","Срок службы, мес","Сколько раз надевал","Цена ₽","Заметки"]];
   DB.items.forEach(it=>rows.push([it.n,it.c,it.col||"",it.size||"",it.s.join(" / "),it.o.join(" / "),it.st,it.buy||"",it.life||"",DB.log.filter(l=>l.i===it.id).length,it.price||"",it.note||""]));
-  const csv = "\ufeff"+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join("\t")).join("\n");
-  download("garderob_export.csv", new Blob([csv],{type:"text/csv"}));
+  let t = "<html xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><head><meta charset=\"utf-8\"></head><body><table border=\"1\">";
+  rows.forEach(r=>{ t += "<tr>"+r.map(c=>"<td>"+esc(c)+"</td>").join("")+"</tr>"; });
+  t += "</table></body></html>";
+  download("garderob_export.xls", new Blob(["\ufeff"+t],{type:"application/vnd.ms-excel"}));
 }
 function backup(){
   openIDB(()=>{
@@ -1017,7 +1020,7 @@ function showHelp(){
     <h3 style="font-size:14px;margin:14px 0 4px">📊 Статистика</h3>
     <p style="margin:2px 0">Что носишь чаще всего, какие вещи пылятся, дубликаты одного цвета в категории и вещи, у которых вышел или скоро выйдет срок службы.</p>
     <h3 style="font-size:14px;margin:14px 0 4px">💾 Данные</h3>
-    <p style="margin:2px 0">«Excel (CSV)» — выгрузка всех вещей таблицей (разделитель — табуляция: Excel открывает файл сразу столбцами на любых настройках). «📥 Импорт CSV» — загрузить выгрузку обратно: файл можно править в Excel (цены, размеры, даты покупок, статусы), совпадения по названию обновятся, пустые ячейки не затирают данные, новые строки добавятся как новые вещи. «Бэкап» — файл JSON со всем содержимым, «Восстановить» — загрузка обратно. «В облако» / «Из облака» — синхронизация через файл db.json в твоём репозитории GitHub: удобно переносить данные между устройствами. Перед обновлением версии приложения делай «Бэкап» — так надёжнее.</p>
+    <p style="margin:2px 0">«Excel (.xls)» — выгрузка всех вещей таблицей: Excel открывает файл сразу столбцами на любом компьютере (Windows и Mac, без настроек). Чтобы загрузить правки обратно, сохрани изменённый файл в Excel как «CSV (разделители — запятые)» и нажми «📥 Импорт CSV»: файл можно править (цены, размеры, даты покупок, статусы), совпадения по названию обновятся, пустые ячейки не затирают данные, новые строки добавятся как новые вещи. «Бэкап» — файл JSON со всем содержимым, «Восстановить» — загрузка обратно. «В облако» / «Из облака» — синхронизация через файл db.json в твоём репозитории GitHub: удобно переносить данные между устройствами. Перед обновлением версии приложения делай «Бэкап» — так надёжнее.</p>
     </div>
     <div class="mbtns"><button class="btn gray" style="width:100%" onclick="closeModal()">Закрыть</button></div>
   </div></div>`;
