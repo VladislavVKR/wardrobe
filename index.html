@@ -75,7 +75,7 @@ main{padding:12px 14px 90px}
 </head>
 <body>
 <header>
-<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v8.1.2</small></h1>
+<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v8.1.3</small></h1>
 <div class="hbtns">
 <button onclick="exportCSV()">Excel (CSV)</button><button onclick="document.getElementById('importFile').click()">📥 Импорт CSV</button><input type="file" id="importFile" accept=".csv" style="display:none" onchange="importCSV(this)">
 <button onclick="backup()">Бэкап</button>
@@ -794,8 +794,15 @@ function autoFillColors(){
   saveDB();
 }
 
-/* ---------- import CSV v8.1.2 ---------- */
+/* ---------- import CSV v8.1.3 ---------- */
 function csvParse(text){
+  const headLine=(text.split("\n")[0]||"");
+  function cntIn(s,ch){let c=0,inQ=false;for(let i=0;i<s.length;i++){const x=s[i];if(x==='"')inQ=!inQ;else if(x===ch&&!inQ)c++;}return c;}
+  let D=";";
+  if(cntIn(headLine,";")===0){
+    if(cntIn(headLine,",")>0) D=",";
+    else if(cntIn(headLine,"\t")>0) D="\t";
+  }
   const lines=[]; let row=[], cur="", inQ=false;
   for(let i=0;i<text.length;i++){
     const ch=text[i];
@@ -804,7 +811,7 @@ function csvParse(text){
       else cur+=ch;
     } else {
       if(ch==='"') inQ=true;
-      else if(ch===";"){ row.push(cur); cur=""; }
+      else if(ch===D){ row.push(cur); cur=""; }
       else if(ch==="\n"){ row.push(cur); cur=""; lines.push(row); row=[]; }
       else if(ch!=="\r") cur+=ch;
     }
