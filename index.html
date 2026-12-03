@@ -50,6 +50,9 @@ main{padding:12px 14px 90px}
 .outfit-card{background:#fff;border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .outfit-card .date{font-size:11px;color:var(--mut)}
 .outfit-card ul{margin:6px 0;padding-left:18px;font-size:13px}
+.outfit-card .thgrid{display:grid;grid-template-columns:repeat(2,54px);gap:6px;margin:8px 0 2px}
+.outfit-card .thgrid .th{width:54px;height:54px;border-radius:10px;background:#eee;display:flex;align-items:center;justify-content:center;font-size:24px;overflow:hidden;cursor:pointer}
+.outfit-card .thgrid .th img{width:100%;height:100%;object-fit:cover;border-radius:10px}
 .rowbtns{display:flex;gap:8px;margin-top:8px}
 .rowbtns button{flex:1;padding:9px;border-radius:10px;border:none;font-size:13px;font-weight:600}
 .statblock{background:#fff;border-radius:14px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
@@ -72,7 +75,7 @@ main{padding:12px 14px 90px}
 </head>
 <body>
 <header>
-<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v6.5</small></h1>
+<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v7.0</small></h1>
 <div class="hbtns">
 <button onclick="exportCSV()">Excel (CSV)</button>
 <button onclick="backup()">Бэкап</button>
@@ -583,6 +586,7 @@ function drawOutfits(){
     return `<div class="outfit-card"${HIGHLIGHT===o.id?' style="outline:3px solid var(--acc)"':''}>
       <b>${o.name}</b> <span class="date">· ${o.date} · надет ${o.wears} раз</span>
       <ul>${items.map(it=>`<li style="cursor:pointer" onclick="editItem('${it.id}')">${it.n} <span style="color:var(--mut)">(${it.c})</span></li>`).join("")}</ul>
+      <div class="thgrid">${items.map(it=>`<div class="th" data-ph="${it.id}" onclick="editItem('${it.id}')">${CAT_EMOJI[it.c]||"👔"}</div>`).join("")}</div>
       <div class="rowbtns">
         <button class="btn" onclick="wearOutfit('${o.id}')">✅ Надел сегодня</button>
         <button class="btn danger" onclick="DB.outfits=DB.outfits.filter(x=>x.id!=='${o.id}');saveDB();drawOutfits()">Удалить</button>
@@ -590,6 +594,7 @@ function drawOutfits(){
     </div>`;
   }).join("");
   HIGHLIGHT = "";
+  fillPhotos();
 }
 function wearOutfit(id){
   const o = DB.outfits.find(x=>x.id===id);
