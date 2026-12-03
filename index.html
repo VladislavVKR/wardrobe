@@ -75,7 +75,7 @@ main{padding:12px 14px 90px}
 </head>
 <body>
 <header>
-<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v8.1</small></h1>
+<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v8.1.1</small></h1>
 <div class="hbtns">
 <button onclick="exportCSV()">Excel (CSV)</button>
 <button onclick="backup()">Бэкап</button>
@@ -624,7 +624,7 @@ function drawPurchases(){
   <div class="statblock"><h3>📋 План покупок</h3>
     ${plan.length? plan.map(w=>wishRow(w)).join("") : '<div class="empty">Хотелок пока нет — нажми «＋ Хотелка»</div>'}
   </div>
-  ${hist.length?`<div class="statblock"><h3 style="cursor:pointer;display:inline-block;max-width:75%" onclick="toggleHist()">🕘 История (${hist.length}) ▾</h3><button style="float:right;margin-top:1px;font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:#fff" onclick="clearHist()">🗑 Очистить</button><div id="histlist" style="display:none;clear:both">${hist.map(w=>histRow(w)).join("")}</div></div>`:""}`;
+  ${hist.length?`<div class="statblock"><h3 style="cursor:pointer;display:flex;align-items:center;justify-content:space-between" onclick="toggleHist()"><span>🕘 История (${hist.length}) ▾</span><button class="btn gray" style="font-size:12px;padding:4px 10px" onclick="event.stopPropagation();clearHist()">🗑 Очистить</button></h3><div id="histlist" style="display:none">${hist.map(w=>histRow(w)).join("")}</div></div>`:""}`;
 }
 function wishRow(w){
   const dot = DOTC[colorBase(w.col)] ? `<span class="dot" style="background:${DOTC[colorBase(w.col)]}"></span>` : "";
@@ -715,28 +715,45 @@ function wishView(id){
     <div style="font-size:13px;color:var(--mut);margin:6px 0 12px">${[w.c, w.size?("размер "+w.size):"", w.src].filter(Boolean).join(" · ")}</div>
     ${w.price?`<div style="font-size:15px;margin-bottom:8px"><b>Цена:</b> ${Number(w.price).toLocaleString("ru-RU")} ₽</div>`:""}
     <div style="font-size:13px;color:var(--mut);margin-bottom:12px">Создана: ${w.created||"—"} · Решение: ${w.decided||"—"}</div>
-    <div class="mbtns" style="margin-top:10px"><button class="btn danger" style="width:100%" onclick="wishDelete('${w.id}')">🗑 Удалить из истории</button></div>
+    <div class="mbtns"><button class="btn danger" style="width:100%" onclick="deleteHist('${w.id}')">🗑 Удалить из истории</button></div>
     <div class="mbtns"><button class="btn gray" style="width:100%" onclick="closeModal()">Закрыть</button></div>
   </div></div>`;
-}
-function wishDelete(id){
-  const w = DB.wishes.find(x=>x.id===id); if(!w) return;
-  if(confirm("Удалить запись «"+(w.n||"Без названия")+"» из истории? Вернуть будет нельзя.")){
-    DB.wishes = DB.wishes.filter(x=>x.id!==id);
-    saveDB(); closeModal(); draw();
-  }
-}
-function clearHist(){
-  const hist = DB.wishes.filter(w=>w.st!=="plan");
-  if(!hist.length) return;
-  if(confirm("Очистить всю историю покупок ("+hist.length+" записей)? План не пострадает. Вернуть будет нельзя.")){
-    DB.wishes = DB.wishes.filter(w=>w.st==="plan");
-    saveDB(); draw();
-  }
 }
 function toggleHist(){
   const el = document.getElementById("histlist");
   if(el) el.style.display = el.style.display==="none"?"block":"none";
+}
+
+/* ---------- history management v8.1 ---------- */
+function deleteHist(id){
+  if(!confirm("Удалить запись из истории?")) return;
+  DB.wishes = DB.wishes.filter(w=>w.id!==id);
+  saveDB(); closeModal(); drawPurchases();
+}
+function clearHist(){
+  const n = DB.wishes.filter(w=>w.st!=="plan").length;
+  if(!n) return;
+  if(!confirm("Очистить всю историю ("+n+" записей)? План не пострадает.")) return;
+  DB.wishes = DB.wishes.filter(w=>w.st==="plan");
+  saveDB(); drawPurchases();
+}
+
+/* ---------- help v8.1 ---------- */
+function showHelp(){
+  document.getElementById("modalHost").innerHTML = `
+  <div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal" style="max-height:82vh;overflow-y:auto">
+    <h3>❓ Инструкция</h3>
+    <p><b>🧥 Гардероб</b><br>Все вещи в виде карточек с фото. Сверху — поиск и фильтры по категории, цвету, сезону и статусу. Круглая кнопка «+» внизу справа — добавить вещь. Тап по карточке — открыть карточку вещи.</p>
+    <p><b>👕 Карточка вещи</b><br>Фото — сделать камерой или выбрать из галереи. Поля: название, категория, цвет (пишешь как угодно — цветная точка определится сама), размер, цена, сезон, повод, статус (Активно / Новая / Kill), дата покупки и срок службы — из них считается износ в статистике. Кнопки «Сохранить» и «Удалить» — внизу.</p>
+    <p><b>🧩 Образы</b><br>«Собрать образ»: выбери вещи по слотам (низ, верх, обувь, верхняя одежда — что захочешь), нажми «Сохранить». Кнопка «🎲 Случайный образ» подберёт комбинацию сама. В списке образов тап открывает карточку: «Надеть» записывает вещи в статистику носки на сегодня, «Удалить» убирает образ.</p>
+    <p><b>🛒 Покупки</b><br>Вверху — «В плане: N на X ₽» (сумма активных хотелок) и кнопка «+ Хотелка». Ниже «💡 Пустые категории» — свёрнутый список категорий, где ничего нет или всё в Kill.</p>
+    <p><b>План покупок</b> — хотелки: строка показывает цветную точку, название и цену, тап открывает шторку со всеми полями (категория, цвет, размер, цена, источник) и правкой полей. Кнопка «✅ Купил» — запись уходит в историю зелёной и сразу открывается новая карточка вещи с подставленными полями (источник запишется в заметки) — останется добавить фото. Кнопка «❌ Отказ» — запись уходит в историю красной, гардероб не трогается.</p>
+    <p><b>🕘 История</b> — все решённые хотелки с датами создания и решения. Тап по строке открывает шторку просмотра с кнопкой «🗑 Удалить из истории» — стирает одну запись. Кнопка «🗑 Очистить» у заголовка истории стирает все записи разом; план покупок при этом не трогается.</p>
+    <p><b>📊 Статистика</b> — количество вещей, износ, топ носки и суммы покупок по месяцам и годам.</p>
+    <p><b>💾 Данные</b><br>«Excel (CSV)» — выгрузка всех вещей таблицей (открывается в Excel). «Бэкап» — скачать полный файл базы. «Восстановить» — загрузить бэкап обратно. «⬆ В облако» — сохранить базу в облако, «⬇ Из облака» — загрузить из облака. Важно: сначала выгружай в облако, потом загружай — иначе вернётся старый снимок. Данные хранятся в браузере устройства.</p>
+    <p style="color:var(--mut);font-size:12px">Гардероб v8.1.1</p>
+    <div class="mbtns"><button class="btn gray" style="width:100%" onclick="closeModal()">Закрыть</button></div>
+  </div></div>`;
 }
 
 /* ---------- stats ---------- */
@@ -826,7 +843,7 @@ function restore(input){
     try{ d = JSON.parse(r.result); }catch(e){ alert("Не удалось прочитать файл бэкапа"); return; }
     if(!d || !d.items || !d.items.length){ alert("В файле нет базы гардероба"); return; }
     if(!confirm("Заменить данные этого устройства на данные из бэкапа ("+d.items.length+" вещей)? Текущее содержимое будет удалено.")) return;
-    DB = {items:d.items, outfits:d.outfits||[], purchases:d.purchases||[], log:d.log||[]};
+    DB = {items:d.items, outfits:d.outfits||[], purchases:d.purchases||[], wishes:(d.wishes||[]), log:d.log||[]};
     ensureIds();
     saveDB();
     migrateColorsAll();
@@ -857,12 +874,12 @@ function cloudPack(cb){
     kr.onsuccess = ()=> vr.onsuccess = ()=>{
       const photos = {};
       kr.result.forEach((k,i)=>photos[k]=vr.result[i]);
-      cb({items:DB.items, outfits:DB.outfits||[], purchases:DB.purchases||[], log:DB.log||[], photos:photos});
+      cb({items:DB.items, outfits:DB.outfits||[], purchases:DB.purchases||[], wishes:DB.wishes||[], log:DB.log||[], photos:photos});
     };
   });
 }
 function cloudUnpack(d, done){
-  DB = {items:d.items, outfits:d.outfits||[], purchases:d.purchases||[], log:d.log||[]};
+  DB = {items:d.items, outfits:d.outfits||[], purchases:d.purchases||[], wishes:(d.wishes||[]), log:d.log||[]};
   ensureIds();
   saveDB();
   migrateColorsAll();
@@ -908,31 +925,6 @@ async function ghLoad(){
       cloudUnpack(d, ()=>{ alert("Загружено из облака ✅"); draw(); });
     }
   }catch(e){ alert("Ошибка: "+e.message); }
-}
-
-/* ---------- help ---------- */
-function showHelp(){
-  document.getElementById("modalHost").innerHTML = `
-  <div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">
-    <h3>📖 Инструкция</h3>
-    <div style="font-size:14px;line-height:1.5">
-    <h3 style="font-size:14px;margin:14px 0 4px">🧥 Гардероб</h3>
-    <p style="margin:2px 0">Все вещи в виде карточек с фото. Сверху — поиск и фильтры по категории, цвету, сезону и статусу. Круглая кнопка «＋» внизу справа — добавить вещь. Тап по карточке — открыть карточку вещи.</p>
-    <h3 style="font-size:14px;margin:14px 0 4px">👕 Карточка вещи</h3>
-    <p style="margin:2px 0">Фото — сделать камерой или выбрать из галереи. Поля: название, категория, цвет (пишешь как угодно — цветная точка определится сама), размер, цена, сезон, повод, статус (Активно / Новая / Kill), дата покупки и срок службы — из них считается износ в статистике. Кнопки «Сохранить» и «Удалить» — внизу.</p>
-    <h3 style="font-size:14px;margin:14px 0 4px">🧩 Образы</h3>
-    <p style="margin:2px 0">«Создать образ»: выбери вещи по слотам (низ, верх, обувь, верхняя одежда — что захочешь), нажми «Сохранить». Кнопка «🎲 Случайный образ» подберёт комбинацию сама. В списке образов — тап открывает карточку, «Надеть» записывает вещи в статистику носки на сегодня, «Удалить» убирает образ.</p>
-    <h3 style="font-size:14px;margin:14px 0 4px">🛒 Покупки</h3>
-    <p style="margin:2px 0">Вверху — «В плане: N на X ₽» (сумма активных хотелок) и кнопка «＋ Хотелка». Ниже «💡 Пустые категории» — свёрнутый список категорий, где ничего нет или всё в Kill.</p>
-    <p style="margin:4px 0"><b>План покупок</b> — хотелки: строка показывает цветную точку, название и цену, тап открывает шторку со всеми полями (категория, цвет, размер, цена, источник) и правкой полей. Кнопка «✅ Купил» — запись уходит в историю зелёной и сразу открывается новая карточка вещи с уже подставленными полями (источник запишется в заметки) — останется добавить фото. Кнопка «❌ Отказ» — запись уходит в историю красной, гардероб не трогается.</p>
-    <p style="margin:4px 0"><b>История</b> — свёрнута под планом, хранит все решённые хотелки: зелёные — куплено, красные — отказ, с датами создания и решения. Тап по строке — просмотр. Там же кнопка «🗑 Удалить» — стереть одну запись. Кнопка «🗑 Очистить» у заголовка — стереть всю историю разом (план не пострадает). Возврата нет, подумай дважды.</p>
-    <h3 style="font-size:14px;margin:14px 0 4px">📊 Статистика</h3>
-    <p style="margin:2px 0">Что носишь чаще всего, какие вещи пылятся, дубликаты одного цвета в категории и вещи, у которых вышел или скоро выйдет срок службы.</p>
-    <h3 style="font-size:14px;margin:14px 0 4px">💾 Данные</h3>
-    <p style="margin:2px 0">«Excel (CSV)» — выгрузка всех вещей таблицей. «Бэкап» — файл JSON со всем содержимым, «Восстановить» — загрузка обратно. «В облако» / «Из облака» — синхронизация через файл db.json в твоём репозитории GitHub: удобно переносить данные между устройствами. Перед обновлением версии приложения делай «Бэкап» — так надёжнее.</p>
-    </div>
-    <div class="mbtns"><button class="btn gray" style="width:100%" onclick="closeModal()">Закрыть</button></div>
-  </div></div>`;
 }
 
 openIDB(()=>{ loadDB(); loadCustomCats(); migrateColorV65(); autoFillColors(); draw(); });
