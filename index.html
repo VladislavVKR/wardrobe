@@ -83,7 +83,7 @@ main{padding:12px 14px 90px}
 </head>
 <body>
 <header>
-<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v9</small></h1>
+<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v9.1</small></h1>
 <div class="hbtns">
 <button onclick="exportCSV()">Excel (.xls)</button><button onclick="document.getElementById('importFile').click()">📥 Импорт CSV</button><input type="file" id="importFile" accept=".csv" style="display:none" onchange="importCSV(this)">
 <button onclick="backup()">Бэкап</button>
@@ -604,7 +604,7 @@ function updSumPanel(){
   el.style.display="block";
   el.innerHTML = '<div class="sumwrap">'+chosen.map(s=>{
     const it = SEL[s];
-    return `<div class="sumcard" onclick="goSlot('${s}')"><div class="sumph" data-ph="${it.id}">${EMOJI[it.c]||"👕"}</div><div class="sumlb">${s}</div></div>`;
+    return `<div class="sumcard" onclick="goSlot('${s}')"><div class="sumph" data-ph="${it.id}">${CAT_EMOJI[it.c]||"👕"}</div><div class="sumlb">${s}</div></div>`;
   }).join("")+'</div>';
   fillPhotos();
 }
