@@ -42,6 +42,12 @@ main{padding:12px 14px 90px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
 .chip{flex:0 0 auto;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:6px 10px;font-size:13px;cursor:pointer;white-space:nowrap}
 .chip.sel{border-color:var(--acc);background:#eaf1fe;font-weight:600}
+#sumpanel{display:none}
+.sumwrap{display:flex;gap:8px;overflow-x:auto;padding:8px 2px 10px}
+.sumcard{flex:0 0 auto;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:6px;text-align:center;cursor:pointer}
+.sumph{width:64px;height:64px;border-radius:9px;background:#eee;display:flex;align-items:center;justify-content:center;font-size:26px;overflow:hidden}
+.sumph img{width:64px;height:64px;object-fit:cover;border-radius:9px}
+.sumlb{font-size:10px;color:var(--mut);margin-top:3px}
 .frow{display:flex;align-items:flex-start;gap:8px;margin:0 0 10px}
 .frow .flabel{font-size:12px;color:var(--mut);padding-top:8px;flex:0 0 auto;white-space:nowrap}
 .mark{font-size:11px;padding:1px 6px;border-radius:6px;margin-left:5px}
@@ -77,7 +83,7 @@ main{padding:12px 14px 90px}
 </head>
 <body>
 <header>
-<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v8.2</small></h1>
+<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v9</small></h1>
 <div class="hbtns">
 <button onclick="exportCSV()">Excel (.xls)</button><button onclick="document.getElementById('importFile').click()">📥 Импорт CSV</button><input type="file" id="importFile" accept=".csv" style="display:none" onchange="importCSV(this)">
 <button onclick="backup()">Бэкап</button>
@@ -240,12 +246,16 @@ function matches(it, occs, seasons, cols){
 function bToggle(key,v){
   const arr = BFIL[key]; const i = arr.indexOf(v);
   if(i>=0) arr.splice(i,1); else arr.push(v);
-  drawBuilder();
+  const row = document.getElementById("frow_"+key);
+  if(row) row.querySelectorAll(".chip").forEach(ch=>ch.classList.toggle("sel", BFIL[key].includes(ch.dataset.v)));
+  drawBBody();
 }
 function wToggle(v){
   const i = WCOL.indexOf(v);
   if(i>=0) WCOL.splice(i,1); else WCOL.push(v);
-  drawWardrobe();
+  const row = document.getElementById("wcolrow");
+  if(row) row.querySelectorAll(".chip").forEach(ch=>ch.classList.toggle("sel", WCOL.includes(ch.dataset.v)));
+  wfDrawGrid();
 }
 
 /* ---------- storage ---------- */
@@ -384,7 +394,7 @@ function drawWardrobe(){
       ${["Активно","Kill","Новая","Убрать (не ношу)"].map(s=>`<option ${f.status===s?'selected':''}>${s}</option>`).join("")}
     </select>
   </div>
-  <div class="frow"><span class="flabel">Цвет:</span><div class="chips">${BASE_COLORS.map(v=>`<div class="chip ${WCOL.includes(v)?'sel':''}" onclick="wToggle('${v}')">${DOTC[v]?`<span class="dot" style="background:${DOTC[v]}"></span>`:""}${v}</div>`).join("")}</div></div>
+  <div class="frow"><span class="flabel">Цвет:</span><div class="chips" id="wcolrow">${BASE_COLORS.map(v=>`<div class="chip ${WCOL.includes(v)?'sel':''}" data-v="${v}" onclick="wToggle('${v}')">${DOTC[v]?`<span class="dot" style="background:${DOTC[v]}"></span>`:""}${v}</div>`).join("")}</div></div>
   <div id="wf-grid"></div>
   <button class="fab" onclick="editItem(null)">+</button>`;
   wfDrawGrid();
@@ -565,6 +575,7 @@ function drawBBody(){
   const cnt = SLOT_ORDER.map(s=>SEL[s]).filter(Boolean);
   const sc = document.getElementById("selcount");
   if(sc) sc.textContent = cnt.length? "Выбрано: "+cnt.length : "Выбирай вещи по слотам выше";
+  updSumPanel();
 }
 function bSearch(v){ SELQ = v; clearTimeout(searchTimer); searchTimer = setTimeout(drawBBody, 300); }
 function drawBuilder(){
@@ -573,15 +584,33 @@ function drawBuilder(){
     <input id="bq" placeholder="Поиск вещи…" value="${SELQ.replace(/"/g,'&quot;')}" oninput="bSearch(this.value)" style="flex:1;min-width:120px;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;font-size:14px">
     <button class="btn gray" onclick="randomFit()">🎲 Случайно</button>
   </div>
-  <div class="frow"><span class="flabel">Повод:</span><div class="chips">${OCCS.map(v=>`<div class="chip ${BFIL.occ.includes(v)?'sel':''}" onclick="bToggle('occ','${v}')">${v}</div>`).join("")}</div></div>
-  <div class="frow"><span class="flabel">Сезон:</span><div class="chips">${["Лето","Весна-Осень","Зима"].map(v=>`<div class="chip ${BFIL.season.includes(v)?'sel':''}" onclick="bToggle('season','${v}')">${v}</div>`).join("")}</div></div>
-  <div class="frow"><span class="flabel">Цвет:</span><div class="chips">${BASE_COLORS.map(v=>`<div class="chip ${BFIL.col.includes(v)?'sel':''}" onclick="bToggle('col','${v}')">${DOTC[v]?`<span class="dot" style="background:${DOTC[v]}"></span>`:""}${v}</div>`).join("")}</div></div>
+  <div class="frow"><span class="flabel">Повод:</span><div class="chips" id="frow_occ">${OCCS.map(v=>`<div class="chip ${BFIL.occ.includes(v)?'sel':''}" data-v="${v}" onclick="bToggle('occ','${v}')">${v}</div>`).join("")}</div></div>
+  <div class="frow"><span class="flabel">Сезон:</span><div class="chips" id="frow_season">${["Лето","Весна-Осень","Зима"].map(v=>`<div class="chip ${BFIL.season.includes(v)?'sel':''}" data-v="${v}" onclick="bToggle('season','${v}')">${v}</div>`).join("")}</div></div>
+  <div class="frow"><span class="flabel">Цвет:</span><div class="chips" id="frow_col">${BASE_COLORS.map(v=>`<div class="chip ${BFIL.col.includes(v)?'sel':''}" data-v="${v}" onclick="bToggle('col','${v}')">${DOTC[v]?`<span class="dot" style="background:${DOTC[v]}"></span>`:""}${v}</div>`).join("")}</div></div>
+  <div id="sumpanel"></div>
   <div id="bbody">${bBodyHTML()}</div>
   <div class="selbar"><div class="row">
     <div style="flex:1;font-size:13px" id="selcount">${SLOT_ORDER.map(s=>SEL[s]).filter(Boolean).length? "Выбрано: "+SLOT_ORDER.map(s=>SEL[s]).filter(Boolean).length : "Выбирай вещи по слотам выше"}</div>
     <button class="btn" onclick="saveOutfit()">Сохранить образ</button>
     <button class="btn gray" onclick="SEL={};SELQ='';drawBuilder()">Сброс</button>
   </div></div>`;
+  updSumPanel();
+}
+function updSumPanel(){
+  const el = document.getElementById("sumpanel");
+  if(!el) return;
+  const chosen = SLOT_ORDER.filter(s=>SEL[s]);
+  if(!chosen.length){ el.style.display="none"; el.innerHTML=""; return; }
+  el.style.display="block";
+  el.innerHTML = '<div class="sumwrap">'+chosen.map(s=>{
+    const it = SEL[s];
+    return `<div class="sumcard" onclick="goSlot('${s}')"><div class="sumph" data-ph="${it.id}">${EMOJI[it.c]||"👕"}</div><div class="sumlb">${s}</div></div>`;
+  }).join("")+'</div>';
+  fillPhotos();
+}
+function goSlot(s){
+  const t = document.querySelector('.slot[data-slot="'+s+'"]');
+  if(t){ const y = t.getBoundingClientRect().top + window.pageYOffset - 170; window.scrollTo({top:y, behavior:"smooth"}); }
 }
 function pickSlot(slot, id){
   if(SEL[slot] && SEL[slot].id===id) delete SEL[slot];
@@ -597,6 +626,8 @@ function randomFit(){
     if(cands.length) SEL[slot] = cands[Math.floor(Math.random()*cands.length)];
   });
   drawBuilder();
+  const sp = document.getElementById("sumpanel");
+  if(sp){ const y = sp.getBoundingClientRect().top + window.pageYOffset - 170; window.scrollTo({top:y, behavior:"smooth"}); }
 }
 function saveOutfit(){
   const chosen = SLOT_ORDER.map(s=>SEL[s]).filter(Boolean);
@@ -1047,7 +1078,7 @@ function showHelp(){
     <h3 style="font-size:14px;margin:14px 0 4px">👕 Карточка вещи</h3>
     <p style="margin:2px 0">Фото — сделать камерой или выбрать из галереи. Поля: название, категория, цвет (пишешь как угодно — цветная точка определится сама), размер, цена, сезон, повод, статус (Активно / Новая / Kill), дата покупки и срок службы — из них считается износ в статистике. Кнопки «Сохранить» и «Удалить» — внизу.</p>
     <h3 style="font-size:14px;margin:14px 0 4px">🧩 Образы</h3>
-    <p style="margin:2px 0">«Создать образ»: выбери вещи по слотам (низ, верх, обувь, верхняя одежда — что захочешь), нажми «Сохранить». Кнопка «🎲 Случайный образ» подберёт комбинацию сама. В списке образов — тап открывает карточку, «Надеть» записывает вещи в статистику носки на сегодня, «Удалить» убирает образ.</p>
+    <p style="margin:2px 0">«Собрать образ»: сверху фильтры-чипы «Повод», «Сезон» и «Цвет» — по каждому можно выбрать несколько (чипы подсвечиваются, пустой ряд = без ограничения). Выбирай вещи по слотам. Выбранное сразу видно в панели-сводке над слотами (миниатюры в порядке надевания, тап — переход к вещи). «🎲 Случайно» подберёт образ по фильтрам и само покажет панель. «Сохранить образ» — записать; в списке образов — тап открывает карточку, «Надеть» записывает носку на сегодня, «Удалить» убирает образ.</p>
     <h3 style="font-size:14px;margin:14px 0 4px">🛒 Покупки</h3>
     <p style="margin:2px 0">Вверху — «В плане: N на X ₽» (сумма активных хотелок) и кнопка «＋ Хотелка». Ниже «💡 Пустые категории» — свёрнутый список категорий, где ничего нет или всё в Kill.</p>
     <p style="margin:4px 0"><b>План покупок</b> — хотелки: строка показывает цветную точку, название и цену, тап открывает шторку со всеми полями (категория, цвет, размер, цена, источник) и правкой полей. Кнопка «✅ Купил» — запись уходит в историю зелёной и сразу открывается новая карточка вещи с уже подставленными полями (источник запишется в заметки) — останется добавить фото. Кнопка «❌ Отказ» — запись уходит в историю красной, гардероб не трогается.</p>
