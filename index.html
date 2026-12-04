@@ -42,6 +42,8 @@ main{padding:12px 14px 90px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
 .chip{flex:0 0 auto;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:6px 10px;font-size:13px;cursor:pointer;white-space:nowrap}
 .chip.sel{border-color:var(--acc);background:#eaf1fe;font-weight:600}
+.frow{display:flex;align-items:flex-start;gap:8px;margin:0 0 10px}
+.frow .flabel{font-size:12px;color:var(--mut);padding-top:8px;flex:0 0 auto;white-space:nowrap}
 .mark{font-size:11px;padding:1px 6px;border-radius:6px;margin-left:5px}
 .m-ok{background:#e2f4e8;color:#1e7a44}.m-mid{background:#fff3d6;color:#9a6b00}.m-bad{background:#fde3e3;color:#b00}
 .selbar{position:sticky;bottom:0;background:var(--card);border-radius:14px 14px 0 0;padding:10px 14px;box-shadow:0 -2px 10px rgba(0,0,0,.08);margin:0 -14px -90px}
@@ -75,7 +77,7 @@ main{padding:12px 14px 90px}
 </head>
 <body>
 <header>
-<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v8.1.5</small></h1>
+<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v8.2</small></h1>
 <div class="hbtns">
 <button onclick="exportCSV()">Excel (.xls)</button><button onclick="document.getElementById('importFile').click()">📥 Импорт CSV</button><input type="file" id="importFile" accept=".csv" style="display:none" onchange="importCSV(this)">
 <button onclick="backup()">Бэкап</button>
@@ -128,7 +130,7 @@ const CAT_EMOJI = {"Кроссовки":"👟","Джинсы/Брюки":"👖",
 
 
 let DB = null, VIEW = "wardrobe", FILTERS = {q:"",cat:"",season:"",occ:"",status:"Активно"}, SEL = {};
-let SELQ = ""; let HIGHLIGHT = "";
+let SELQ = ""; let HIGHLIGHT = ""; let BFIL = {occ:[],season:[],col:[]}; let WCOL = [];
 
 function detectColor(n){ n = n.toLowerCase(); for(const [r,c] of COLOR_RE) if(n.includes(r)) return c; return ""; }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
@@ -223,10 +225,27 @@ function compat(a,b){
   if(WARM.includes(a)&&WARM.includes(b)) return "ok";
   return "mid";
 }
-function matches(it, occ, season){
-  const o = occ==="Любой" || !(it.o||[]).length || it.o.includes(occ);
-  const s = season==="Любой" || !(it.s||[]).length || it.s.includes(season) || it.s.includes("Всесезон");
-  return o && s;
+function matches(it, occs, seasons, cols){
+  const o = !occs.length || !(it.o||[]).length || occs.some(x=>(it.o||[]).includes(x));
+  const s = !seasons.length || !(it.s||[]).length || seasons.some(x=>(it.s||[]).includes(x)) || (it.s||[]).includes("Всесезон");
+  let c = true;
+  if(cols.length){
+    const raw = (it.col||"").trim() || guessColorsFromName(it.n);
+    const set = new Set();
+    raw.split(/\s+/).forEach(w=>{ const b = normW(w); if(b && BASE_COLORS.includes(b)) set.add(b); });
+    c = [...set].some(x=>cols.includes(x));
+  }
+  return o && s && c;
+}
+function bToggle(key,v){
+  const arr = BFIL[key]; const i = arr.indexOf(v);
+  if(i>=0) arr.splice(i,1); else arr.push(v);
+  drawBuilder();
+}
+function wToggle(v){
+  const i = WCOL.indexOf(v);
+  if(i>=0) WCOL.splice(i,1); else WCOL.push(v);
+  drawWardrobe();
 }
 
 /* ---------- storage ---------- */
@@ -339,6 +358,12 @@ function wfDrawGrid(){
     if(f.season && !(it.s.includes(f.season))) return false;
     if(f.occ && !(it.o.includes(f.occ))) return false;
     if(f.status && it.st!==f.status) return false;
+    if(WCOL.length){
+      const raw = (it.col||"").trim() || guessColorsFromName(it.n);
+      const set = new Set();
+      raw.split(/\s+/).forEach(w=>{ const b = normW(w); if(b && BASE_COLORS.includes(b)) set.add(b); });
+      if(![...set].some(x=>WCOL.includes(x))) return false;
+    }
     return true;
   });
   document.getElementById("wf-grid").innerHTML =
@@ -359,6 +384,7 @@ function drawWardrobe(){
       ${["Активно","Kill","Новая","Убрать (не ношу)"].map(s=>`<option ${f.status===s?'selected':''}>${s}</option>`).join("")}
     </select>
   </div>
+  <div class="frow"><span class="flabel">Цвет:</span><div class="chips">${BASE_COLORS.map(v=>`<div class="chip ${WCOL.includes(v)?'sel':''}" onclick="wToggle('${v}')">${DOTC[v]?`<span class="dot" style="background:${DOTC[v]}"></span>`:""}${v}</div>`).join("")}</div></div>
   <div id="wf-grid"></div>
   <button class="fab" onclick="editItem(null)">+</button>`;
   wfDrawGrid();
@@ -496,17 +522,17 @@ function closeModal(){ document.getElementById("modalHost").innerHTML = ""; }
 
 /* ---------- builder ---------- */
 function bBodyHTML(){
-  let occ = SEL.occ || "Работа", season = SEL.season || "Всесезон";
+  const occs = BFIL.occ, seasons = BFIL.season, cols = BFIL.col;
   const active = DB.items.filter(it=>it.st==="Активно"||it.st==="Новая");
   const q = SELQ.trim().toLowerCase();
   return SLOT_ORDER.map(slot=>{
-    if(slot==="Спорт-костюм" && occ!=="Отдых") return "";
+    if(slot==="Спорт-костюм" && occs.length && !occs.includes("Отдых")) return "";
     const cats = SLOT_CATS[slot];
-    const cands = active.filter(it=>cats.includes(it.c) && matches(it,occ,season) && (!q || it.n.toLowerCase().includes(q)));
+    const cands = active.filter(it=>cats.includes(it.c) && matches(it,occs,seasons,cols) && (!q || it.n.toLowerCase().includes(q)));
     if(!cands.length) return `<div class="slot" data-slot="${slot}"><h3>${slot} <span class="cnt">— ${q?("нет по запросу «"+SELQ+"»"):"нет подходящих"}</span></h3></div>`;
     const chips = cands.map(it=>{
       let mark = "";
-      const chosenSame = Object.values(SEL).filter(v=>v&&v.id!==it.id).map(v=>v.col);
+      const chosenSame = Object.values(SEL).filter(v=>v&&v.id&&v.id!==it.id).map(v=>v.col);
       if(chosenSame.length){
         const worst = chosenSame.map(c=>compat(baseColor(it.col), baseColor(c))).sort()[0];
         if(worst==="ok") mark = '<span class="mark m-ok">✓</span>';
@@ -542,14 +568,14 @@ function drawBBody(){
 }
 function bSearch(v){ SELQ = v; clearTimeout(searchTimer); searchTimer = setTimeout(drawBBody, 300); }
 function drawBuilder(){
-  let occ = SEL.occ || "Работа", season = SEL.season || "Всесезон";
   document.getElementById("view").innerHTML = `
   <div class="bar">
-    <select onchange="SEL.occ=this.value;drawBuilder()">${["Работа","Отдых","Выход"].map(o=>`<option ${occ===o?'selected':''}>${o}</option>`).join("")}</select>
-    <select onchange="SEL.season=this.value;drawBuilder()">${["Всесезон","Лето","Весна-Осень","Зима"].map(s=>`<option ${season===s?'selected':''}>${s}</option>`).join("")}</select>
     <input id="bq" placeholder="Поиск вещи…" value="${SELQ.replace(/"/g,'&quot;')}" oninput="bSearch(this.value)" style="flex:1;min-width:120px;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;font-size:14px">
     <button class="btn gray" onclick="randomFit()">🎲 Случайно</button>
   </div>
+  <div class="frow"><span class="flabel">Повод:</span><div class="chips">${OCCS.map(v=>`<div class="chip ${BFIL.occ.includes(v)?'sel':''}" onclick="bToggle('occ','${v}')">${v}</div>`).join("")}</div></div>
+  <div class="frow"><span class="flabel">Сезон:</span><div class="chips">${["Лето","Весна-Осень","Зима"].map(v=>`<div class="chip ${BFIL.season.includes(v)?'sel':''}" onclick="bToggle('season','${v}')">${v}</div>`).join("")}</div></div>
+  <div class="frow"><span class="flabel">Цвет:</span><div class="chips">${BASE_COLORS.map(v=>`<div class="chip ${BFIL.col.includes(v)?'sel':''}" onclick="bToggle('col','${v}')">${DOTC[v]?`<span class="dot" style="background:${DOTC[v]}"></span>`:""}${v}</div>`).join("")}</div></div>
   <div id="bbody">${bBodyHTML()}</div>
   <div class="selbar"><div class="row">
     <div style="flex:1;font-size:13px" id="selcount">${SLOT_ORDER.map(s=>SEL[s]).filter(Boolean).length? "Выбрано: "+SLOT_ORDER.map(s=>SEL[s]).filter(Boolean).length : "Выбирай вещи по слотам выше"}</div>
@@ -563,12 +589,11 @@ function pickSlot(slot, id){
   drawBBody();
 }
 function randomFit(){
-  const occ = SEL.occ || "Работа", season = SEL.season || "Всесезон";
-  SEL = {occ, season}; SELQ = "";
+  SELQ = "";
   const active = DB.items.filter(it=>it.st==="Активно"||it.st==="Новая");
   SLOT_ORDER.forEach(slot=>{
-    if(slot==="Спорт-костюм" && occ!=="Отдых") return;
-    const cands = active.filter(it=>SLOT_CATS[slot].includes(it.c) && matches(it, occ, season));
+    if(slot==="Спорт-костюм" && BFIL.occ.length && !BFIL.occ.includes("Отдых")) return;
+    const cands = active.filter(it=>SLOT_CATS[slot].includes(it.c) && matches(it, BFIL.occ, BFIL.season, BFIL.col));
     if(cands.length) SEL[slot] = cands[Math.floor(Math.random()*cands.length)];
   });
   drawBuilder();
@@ -576,8 +601,8 @@ function randomFit(){
 function saveOutfit(){
   const chosen = SLOT_ORDER.map(s=>SEL[s]).filter(Boolean);
   if(!chosen.length) return alert("Сначала выбери хотя бы одну вещь");
-  const name = prompt("Название образа:", (SEL.occ||"")+" · "+new Date().toLocaleDateString("ru-RU")) || "Образ";
-  DB.outfits.unshift({id:uid(), name, date:today(), occasion:SEL.occ||"", season:SEL.season||"", ids:chosen.map(x=>x.id), wears:0});
+  const name = prompt("Название образа:", (BFIL.occ.length?BFIL.occ.join("+"):"Образ")+" · "+new Date().toLocaleDateString("ru-RU")) || "Образ";
+  DB.outfits.unshift({id:uid(), name, date:today(), occasion:BFIL.occ.join(" / "), season:BFIL.season.join(" / "), ids:chosen.map(x=>x.id), wears:0});
   saveDB(); SEL={}; VIEW="outfits"; draw();
 }
 
@@ -934,6 +959,15 @@ function restore(input){
 
 /* ---------- облачная синхронизация (GitHub) ---------- */
 const DATA_REPO = "VladislavVKR/wardrobe-data";
+function deviceLabel(){
+  const ua = navigator.userAgent;
+  if(/iPhone/.test(ua)) return "iPhone";
+  if(/iPad/.test(ua)) return "iPad";
+  if(/Android/.test(ua)) return "Android";
+  if(/Windows/.test(ua)) return "Windows-ПК";
+  if(/Macintosh|Mac OS X/.test(ua)) return "Mac";
+  return "устройство";
+}
 function ghToken(){ return localStorage.getItem("gh_token")||""; }
 function ghAskToken(){
   const t = prompt("Вставь Personal Access Token (ghp_...). Он сохранится только на этом устройстве.", ghToken());
@@ -948,7 +982,7 @@ function cloudPack(cb){
     kr.onsuccess = ()=> vr.onsuccess = ()=>{
       const photos = {};
       kr.result.forEach((k,i)=>photos[k]=vr.result[i]);
-      cb({items:DB.items, outfits:DB.outfits||[], purchases:DB.purchases||[], wishes:DB.wishes||[], log:DB.log||[], photos:photos});
+      cb({items:DB.items, outfits:DB.outfits||[], purchases:DB.purchases||[], wishes:DB.wishes||[], log:DB.log||[], photos:photos, dev:deviceLabel(), synced:new Date().toLocaleString("ru-RU")});
     };
   });
 }
@@ -966,7 +1000,7 @@ function cloudUnpack(d, done){
 }
 async function ghSave(){
   if(!ghToken() && !ghAskToken()) return;
-  if(!confirm("Сохранить данные этого устройства в облако? То, что сейчас лежит в облаке, будет заменено.")) return;
+  if(!confirm("Сохранить данные с устройства «"+deviceLabel()+"» в облако? То, что сейчас лежит в облаке, будет заменено.")) return;
   try{
     cloudPack(pack=>{
       const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(pack))));
@@ -977,7 +1011,7 @@ async function ghSave(){
         if(r0.ok){ const j0 = await r0.json().catch(()=>null); if(j0 && j0.sha) sha = j0.sha; }
         return fetch("https://api.github.com/repos/"+DATA_REPO+"/contents/db.json",
           {method:"PUT", headers:{Authorization:"Bearer "+ghToken(), "Content-Type":"application/json"},
-           body:JSON.stringify({message:"sync from device "+new Date().toLocaleString(), content:b64, sha:sha})});
+           body:JSON.stringify({message:"sync from "+deviceLabel()+" "+new Date().toLocaleString(), content:b64, sha:sha})});
       })
       .then(async r=>{
         if(r.ok) alert("Сохранено в облако ✅");
@@ -995,7 +1029,8 @@ async function ghLoad(){
     if(!r.ok){ const j = await r.json().catch(()=>({})); alert("Ошибка загрузки: "+(j.message||r.status)); return; }
     const d = JSON.parse(await r.text());
     if(!d.items){ alert("В облаке нет базы гардероба"); return; }
-    if(confirm("Заменить данные этого устройства на данные из облака ("+d.items.length+" вещей)?")){
+    const from = (d.dev || "неизвестное устройство") + (d.synced ? " · " + d.synced : " · дата неизвестна (старая версия)");
+    if(confirm("Заменить данные этого устройства на данные из облака?\n\nЗагружено с: "+from+"\nВещей: "+d.items.length+"\n\nТекущее содержимое этого устройства будет заменено. Продолжить?")){
       cloudUnpack(d, ()=>{ alert("Загружено из облака ✅"); draw(); });
     }
   }catch(e){ alert("Ошибка: "+e.message); }
