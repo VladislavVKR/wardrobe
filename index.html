@@ -83,7 +83,7 @@ main{padding:12px 14px 90px}
 </head>
 <body>
 <header>
-<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v9.1</small></h1>
+<h1>🧥 Мой гардероб <small style="font-weight:400;color:#8a8a8e;font-size:12px">v9.2</small></h1>
 <div class="hbtns">
 <button onclick="exportCSV()">Excel (.xls)</button><button onclick="document.getElementById('importFile').click()">📥 Импорт CSV</button><input type="file" id="importFile" accept=".csv" style="display:none" onchange="importCSV(this)">
 <button onclick="backup()">Бэкап</button>
@@ -136,7 +136,7 @@ const CAT_EMOJI = {"Кроссовки":"👟","Джинсы/Брюки":"👖",
 
 
 let DB = null, VIEW = "wardrobe", FILTERS = {q:"",cat:"",season:"",occ:"",status:"Активно"}, SEL = {};
-let SELQ = ""; let HIGHLIGHT = ""; let BFIL = {occ:[],season:[],col:[]}; let WCOL = [];
+let SELQ = ""; let HIGHLIGHT = ""; let BFIL = {occ:[],season:[],col:[]}; let WCOL = []; let WSEASON = []; let WOCC = [];
 
 function detectColor(n){ n = n.toLowerCase(); for(const [r,c] of COLOR_RE) if(n.includes(r)) return c; return ""; }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
@@ -258,6 +258,21 @@ function wToggle(v){
   wfDrawGrid();
 }
 
+function wsToggle(v){
+  const i = WSEASON.indexOf(v);
+  if(i>=0) WSEASON.splice(i,1); else WSEASON.push(v);
+  const row = document.getElementById("wsearow");
+  if(row) row.querySelectorAll(".chip").forEach(ch=>ch.classList.toggle("sel", WSEASON.includes(ch.dataset.v)));
+  wfDrawGrid();
+}
+function woToggle(v){
+  const i = WOCC.indexOf(v);
+  if(i>=0) WOCC.splice(i,1); else WOCC.push(v);
+  const row = document.getElementById("woccrow");
+  if(row) row.querySelectorAll(".chip").forEach(ch=>ch.classList.toggle("sel", WOCC.includes(ch.dataset.v)));
+  wfDrawGrid();
+}
+
 /* ---------- storage ---------- */
 function ensureIds(){
   let n = 0;
@@ -368,6 +383,8 @@ function wfDrawGrid(){
     if(f.season && !(it.s.includes(f.season))) return false;
     if(f.occ && !(it.o.includes(f.occ))) return false;
     if(f.status && it.st!==f.status) return false;
+    if(WSEASON.length && (it.s||[]).length && !((it.s||[]).includes("Всесезон") || WSEASON.some(x=>(it.s||[]).includes(x)))) return false;
+    if(WOCC.length && (it.o||[]).length && !WOCC.some(x=>(it.o||[]).includes(x))) return false;
     if(WCOL.length){
       const raw = (it.col||"").trim() || guessColorsFromName(it.n);
       const set = new Set();
@@ -395,6 +412,8 @@ function drawWardrobe(){
     </select>
   </div>
   <div class="frow"><span class="flabel">Цвет:</span><div class="chips" id="wcolrow">${BASE_COLORS.map(v=>`<div class="chip ${WCOL.includes(v)?'sel':''}" data-v="${v}" onclick="wToggle('${v}')">${DOTC[v]?`<span class="dot" style="background:${DOTC[v]}"></span>`:""}${v}</div>`).join("")}</div></div>
+  <div class="frow"><span class="flabel">Сезон:</span><div class="chips" id="wsearow">${SEASONS.filter(v=>v!=="Всесезон").map(v=>`<div class="chip ${WSEASON.includes(v)?'sel':''}" data-v="${v}" onclick="wsToggle('${v}')">${v}</div>`).join("")}</div></div>
+  <div class="frow"><span class="flabel">Повод:</span><div class="chips" id="woccrow">${OCCS.map(v=>`<div class="chip ${WOCC.includes(v)?'sel':''}" data-v="${v}" onclick="woToggle('${v}')">${v}</div>`).join("")}</div></div>
   <div id="wf-grid"></div>
   <button class="fab" onclick="editItem(null)">+</button>`;
   wfDrawGrid();
@@ -608,9 +627,12 @@ function updSumPanel(){
   }).join("")+'</div>';
   fillPhotos();
 }
+function jumpTo(el){
+  requestAnimationFrame(()=>{ const y = el.getBoundingClientRect().top + window.pageYOffset - 170; window.scrollTo(0, y); });
+}
 function goSlot(s){
   const t = document.querySelector('.slot[data-slot="'+s+'"]');
-  if(t){ const y = t.getBoundingClientRect().top + window.pageYOffset - 170; window.scrollTo({top:y, behavior:"smooth"}); }
+  if(t) jumpTo(t);
 }
 function pickSlot(slot, id){
   if(SEL[slot] && SEL[slot].id===id) delete SEL[slot];
@@ -627,7 +649,7 @@ function randomFit(){
   });
   drawBuilder();
   const sp = document.getElementById("sumpanel");
-  if(sp){ const y = sp.getBoundingClientRect().top + window.pageYOffset - 170; window.scrollTo({top:y, behavior:"smooth"}); }
+  if(sp) jumpTo(sp);
 }
 function saveOutfit(){
   const chosen = SLOT_ORDER.map(s=>SEL[s]).filter(Boolean);
@@ -1074,7 +1096,7 @@ function showHelp(){
     <h3>📖 Инструкция</h3>
     <div style="font-size:14px;line-height:1.5">
     <h3 style="font-size:14px;margin:14px 0 4px">🧥 Гардероб</h3>
-    <p style="margin:2px 0">Все вещи в виде карточек с фото. Сверху — поиск и фильтры по категории, цвету, сезону и статусу. Круглая кнопка «＋» внизу справа — добавить вещь. Тап по карточке — открыть карточку вещи.</p>
+    <p style="margin:2px 0">Все вещи в виде карточек с фото. Сверху — поиск и фильтры по категории, цвету, сезону, поводу и статусу (чипы с мультивыбором). Круглая кнопка «＋» внизу справа — добавить вещь. Тап по карточке — открыть карточку вещи.</p>
     <h3 style="font-size:14px;margin:14px 0 4px">👕 Карточка вещи</h3>
     <p style="margin:2px 0">Фото — сделать камерой или выбрать из галереи. Поля: название, категория, цвет (пишешь как угодно — цветная точка определится сама), размер, цена, сезон, повод, статус (Активно / Новая / Kill), дата покупки и срок службы — из них считается износ в статистике. Кнопки «Сохранить» и «Удалить» — внизу.</p>
     <h3 style="font-size:14px;margin:14px 0 4px">🧩 Образы</h3>
